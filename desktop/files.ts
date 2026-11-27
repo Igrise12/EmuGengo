@@ -1,5 +1,6 @@
 // Disk side of window.platform. Every name here comes from the web page: treat it as untrusted.
 import { mkdir, open, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
 /** A bare file name: no separators, no `.`/`..`, no NUL. Throws otherwise. */
@@ -37,7 +38,7 @@ export async function writeSave(savesDir: string, name: unknown, bytes: unknown)
   const file = join(savesDir, bareName(name));
   if (!(bytes instanceof Uint8Array)) throw new Error('save data must be bytes');
   await mkdir(savesDir, { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = `${file}.${randomUUID()}.tmp`; // unique: overlapping saves to one slot must not share it
   const fh = await open(tmp, 'w');
   try {
     await fh.writeFile(bytes);

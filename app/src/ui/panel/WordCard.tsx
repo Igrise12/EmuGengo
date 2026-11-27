@@ -119,7 +119,7 @@ export function WordCard({ word, line, notes, card, onStatus, onMeaning, onPlay,
       {tab === 'meaning' && (
         <div className="panel-card-body">
           {!best && <p className="panel-notice">Not in the dictionary. Names and slang often are not; add your own meaning below.</p>}
-          {readingMismatch(head) && <p className="panel-notice">The dictionary's reading doesn't match what the screen shows. Compare it with the game.</p>}
+          {readingMismatch(head) && <p className="panel-notice">This reading comes from the dictionary and differs from the text that was read. The OCR may have misread the word.</p>}
           {best && (
             <>
               <h3>Here</h3>

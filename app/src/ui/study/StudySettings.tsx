@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Settings } from '../../contracts.ts';
 import { exportBackup, importBackup } from '../../store/backup.ts';
 import { STORES, openDb, req } from '../../store/db.ts';
-import { clearHistory, getSettings } from '../../store/stores.ts';
+import { clearHistory } from '../../store/stores.ts';
 import { useSettings, type SettingsSectionProps } from '../shared.tsx';
 import { Dialog } from './common.tsx';
 import { QUIZ_SIZES } from './QuizTab.tsx';
@@ -130,7 +130,6 @@ interface DictMeta {
 }
 
 function DataSettings() {
-  const { update } = useSettings();
   const [msg, setMsg] = useState<{ text: string; error?: boolean }>();
   const [pending, setPending] = useState<{ name: string; text: string }>();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -162,9 +161,9 @@ function DataSettings() {
     try {
       const db = await openDb();
       const n = await importBackup(db, pending.text);
-      // The settings in memory are now stale: take the imported ones so a later change does not overwrite them.
-      update(await getSettings(db));
-      setMsg({ text: `Backup restored: ${n.vocab} cards, ${n.reviewLog} reviews, ${n.history} lines, ${n.roms} games.` });
+      setMsg({ text: `Backup restored: ${n.vocab} cards, ${n.reviewLog} reviews, ${n.history} lines, ${n.roms} games. Reloading…` });
+      // Every screen holds data from before the import; a reload is the one way to refresh them all.
+      setTimeout(() => location.reload(), 1500);
     } catch (e) {
       setMsg({ text: `${(e as Error).message} Nothing was changed.`, error: true });
     }

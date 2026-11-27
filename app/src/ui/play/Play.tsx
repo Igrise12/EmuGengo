@@ -95,7 +95,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
 
   /** Flush the battery save and write the autosave state (unmount or window close). Both calls start synchronously. */
   function leave(e: Emu) {
-    const jobs = [sramTimer.current !== undefined ? writeSram(e) : null, saveSlot(e, AUTOSAVE_SLOT)];
+    const jobs = [sramTimer.current !== undefined ? writeSram(e) : null, settingsRef.current.autosaveSec ? saveSlot(e, AUTOSAVE_SLOT) : null];
     return Promise.all(jobs).catch((err: Error) => console.error('Save on exit failed', err));
   }
 
@@ -110,8 +110,16 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
       const sram = await platform.readSave(saveName(rom.fileName, 'sav'));
       if (!live) return;
       await e.loadRom(bytes, sram);
+      // Resume from the autosave. Without this the autosave timer would overwrite it with the title screen.
+      const auto = settingsRef.current.autosaveSec ? await platform.readSave(saveName(rom.fileName, `state${AUTOSAVE_SLOT}`)) : null;
+      if (auto)
+        await e.loadState(auto).then(
+          () => say('Resumed where you left off'),
+          () => {}, // a state that no longer loads: start from the title screen
+        );
       booted = e;
       e.onSramChange(() => {
+        if (!live) return; // a late callback from a game that was closed must not write this game's save
         // The callback may fire before the game finishes writing: wait for it to go quiet.
         clearTimeout(sramTimer.current);
         sramTimer.current = setTimeout(() => writeSram(e).catch((err: Error) => say(`Could not write the save file: ${err.message}`)), 1000);
@@ -192,7 +200,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS' && !isTyping(e)) {
         e.preventDefault();
-        void live.current.quickSave();
+        if (!e.repeat) void live.current.quickSave();
       }
     };
     addEventListener('keydown', onKey);

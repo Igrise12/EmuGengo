@@ -25,6 +25,7 @@ export async function createEmu(canvas: HTMLCanvasElement): Promise<Emu> {
 
 export class Emu implements EmuCore {
   private keys = 0;
+  private sramChanged: (() => void) | null = null;
   private out = new OffscreenCanvas(240, 160).getContext('2d', { willReadFrequently: true })!;
 
   constructor(
@@ -45,6 +46,14 @@ export class Emu implements EmuCore {
     // Our own key handling drives input; stop mGBA's built-in keyboard bindings.
     this.m.toggleInput(false);
     this.keys = 0;
+    // The core starts on its own thread; until it has drawn a frame, states can be neither saved nor loaded.
+    const callbacks = (frame: (() => void) | null) =>
+      this.m.addCoreCallbacks({ videoFrameEndedCallback: frame, saveDataUpdatedCallback: () => this.sramChanged?.() });
+    await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('The game did not start.')), 5000);
+      callbacks(() => (clearTimeout(t), resolve()));
+    });
+    callbacks(null);
   }
 
   setKeys(mask: number): void {
@@ -80,7 +89,7 @@ export class Emu implements EmuCore {
   }
 
   onSramChange(cb: () => void): void {
-    this.m.addCoreCallbacks({ saveDataUpdatedCallback: cb });
+    this.sramChanged = cb;
   }
 
   async saveState(): Promise<Uint8Array> {

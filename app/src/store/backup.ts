@@ -70,9 +70,28 @@ const srs = (v: unknown) =>
   [0, 1, 2, 3].includes(v.state as number) &&
   opt(v.last_review, (d) => d instanceof Date);
 
+const rect = (v: unknown) => isObj(v) && all(v, ['x', 'y', 'w', 'h'], (n) => num(n) && (n as number) >= 0 && (n as number) <= 240);
+const regions = (v: unknown) => isObj(v) && rect(v.dialogue) && opt(v.speaker, rect) && opt(v.ignore, rect);
+/** Numbers a damaged file must not be able to set to something harmful (an autosave every millisecond, say). */
+const sane = (s: Rec) => {
+  const within = (v: unknown, min: number, max: number) => v === undefined || ((v as number) >= min && (v as number) <= max);
+  const quiz = isObj(s.quiz) ? s.quiz : {};
+  return (
+    (s.autosaveSec === undefined || s.autosaveSec === 0 || within(s.autosaveSec, 5, 3600)) &&
+    within(s.speed, 0.25, 16) &&
+    within(s.targetRetention, 0.5, 0.99) &&
+    within(s.newCardsPerDay, 0, 1000) &&
+    within(s.hoverDelayMs, 0, 5000) &&
+    within(s.panelWidth, 200, 2000) &&
+    within(s.textSize, 0.5, 3) &&
+    within(quiz.count, 1, 100) &&
+    within(quiz.popQuizEvery, 1, 1000)
+  );
+};
+
 const CHECKS: Record<(typeof DATA)[number], (r: Rec) => boolean> = {
   roms: (r) =>
-    all(r, ['id', 'fileName', 'title'], str) && num(r.addedAt) && strs(r.names) && opt(r.lastPlayedAt, num) && opt(r.regions, isObj),
+    all(r, ['id', 'fileName', 'title'], str) && num(r.addedAt) && strs(r.names) && opt(r.lastPlayedAt, num) && opt(r.regions, regions),
   history: (r) =>
     all(r, ['id', 'romId', 'text', 'frameHash'], str) &&
     num(r.at) &&
@@ -113,7 +132,7 @@ function validate(doc: Doc) {
     const bad = list.findIndex((r) => !isObj(r) || !CHECKS[s](r));
     if (bad >= 0) throw new Error(`Backup record ${bad + 1} in "${s}" is damaged.`);
   }
-  if (doc.settings !== null && !sameShape(doc.settings, defaultSettings)) throw new Error('Backup settings are damaged.');
+  if (doc.settings !== null && !(sameShape(doc.settings, defaultSettings) && sane(doc.settings))) throw new Error('Backup settings are damaged.');
 }
 
 async function encode(v: unknown): Promise<unknown> {

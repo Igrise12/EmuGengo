@@ -160,6 +160,7 @@ text you correct in the panel can help label glyphs. This is a judgment, not a m
 npm install
 npm run fetch:yomitan   # pinned Yomitan zip → <userData>/yomitan (checks SHA-256)
 npm run build:dict      # one time: pinned jmdict-simplified JSON → public/dict-data/
+npm run setup:ocr       # one time: Tesseract worker, core and jpn data → public/tesseract/ (build runs it too)
 npm run dev             # Vite dev server on the fixed port + Electron window
 npm run build           # renderer → dist/, shell → desktop/dist/
 npm start               # Electron serving dist/ on the fixed port

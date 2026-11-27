@@ -66,7 +66,7 @@ export interface Aids {
 }
 
 /**
- * Which aids a word gets (§4, reference §9.3): Starter and Custom help on every word, the other
+ * Which aids a word gets (§4): All words and Custom help on every word, the other
  * presets only on new words (no card, no status). Ignored words never get a gloss; names and
  * numbers have none.
  */
@@ -105,10 +105,10 @@ export const notesFor = (notes: GrammarNote[], w: Word) =>
   grammarBox(notes.filter((n) => n.span[0] <= w.end && n.span[1] >= w.start));
 
 export function statusNote(card: Card | undefined): string {
-  if (!card) return 'Not in your cards yet';
-  if (card.status === 'known') return 'Marked known';
-  if (card.status === 'ignored') return 'Ignored · no help, no reviews';
-  return card.srs.reps > 0 ? 'In your reviews' : 'In your cards · not reviewed yet';
+  if (!card) return 'No card for this word';
+  if (card.status === 'known') return 'You know this word';
+  if (card.status === 'ignored') return 'Hidden: no meaning shown, never reviewed';
+  return card.srs.reps > 0 ? 'Being reviewed' : 'Card added, first review still to come';
 }
 
 /** Plain line, or with readings after kanji runs: 見(み)えた. */

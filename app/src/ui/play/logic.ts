@@ -54,7 +54,8 @@ export function clampRect(r: Rect): Rect {
 
 export const REGION_PRESETS: Record<'bottom' | 'whole', Regions> = {
   // The lower 3/10 of the screen: where most GBA games put their dialogue box.
-  bottom: { dialogue: { x: 0, y: 112, w: 240, h: 48 } },
+  // Inset from the screen edge: a box frame inside the region is read as stray characters.
+  bottom: { dialogue: { x: 4, y: 114, w: 232, h: 44 } },
   whole: { dialogue: { x: 0, y: 0, w: 240, h: 160 } },
 };
 
@@ -74,10 +75,10 @@ export type LevelPreset = Exclude<Settings['levelPreset'], 'custom'>;
 
 /** Which aids each preset turns on. "New words" scoping comes from `levelPreset` itself (Text tab). */
 export const LEVEL_PRESETS: Record<LevelPreset, { label: string; help: string; furigana: boolean; glossUnderWords: boolean }> = {
-  starter: { label: 'Starter', help: 'Furigana and meanings on all words', furigana: true, glossUnderWords: true },
-  building: { label: 'Building', help: 'Furigana and meanings on new words', furigana: true, glossUnderWords: true },
-  reading: { label: 'Reading', help: 'Furigana on new words, no meanings', furigana: true, glossUnderWords: false },
-  immersion: { label: 'Immersion', help: 'No furigana, no meanings', furigana: false, glossUnderWords: false },
+  starter: { label: 'All words', help: 'Furigana and meanings on every word', furigana: true, glossUnderWords: true },
+  building: { label: 'New words', help: 'Furigana and meanings on words you have not marked Known', furigana: true, glossUnderWords: true },
+  reading: { label: 'Furigana only', help: 'Furigana on words you have not marked Known, no meanings', furigana: true, glossUnderWords: false },
+  immersion: { label: 'No help', help: 'No furigana, no meanings', furigana: false, glossUnderWords: false },
 };
 
 const KEY_NAMES: Record<string, string> = {

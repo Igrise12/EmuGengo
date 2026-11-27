@@ -228,7 +228,6 @@ export interface Settings {
   grammarLevelCutoff?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
   hoverTip: boolean;
   hoverDelayMs: number;
-  yomitan: boolean;
   /** speechSynthesis voice URI; unset = first ja-JP voice. */
   voice?: string;
   newCardsPerDay: number;
@@ -269,7 +268,6 @@ export const defaultSettings: Settings = {
   levelPreset: 'building',
   hoverTip: true,
   hoverDelayMs: 150,
-  yomitan: true,
   newCardsPerDay: 10,
   contextOnFront: true,
   screenshotOnBack: true,

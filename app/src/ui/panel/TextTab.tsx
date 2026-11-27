@@ -295,7 +295,7 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
         <ul className="panel-chips" aria-label="New words">
           {chips.map((t) => {
             const w = words.find((x) => x.head === t)!;
-            const inCards = !!cardFor(cards, t);
+            const inCards = !!cardFor(cards, t) || added.has(normalizeTerm(termOf(t)));
             return (
               <li key={termOf(t)}>
                 <button type="button" disabled={inCards} onClick={() => addChip(w)} aria-label={inCards ? `${termOf(t)}: in cards` : `Add ${termOf(t)} to cards`}>

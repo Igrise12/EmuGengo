@@ -62,11 +62,11 @@ it('keeps one grammar note per pattern and drops easier levels', () => {
 });
 
 it('words the status note per state', () => {
-  expect(statusNote(undefined)).toBe('Not in your cards yet');
-  expect(statusNote(card('a', 'learning'))).toBe('In your cards · not reviewed yet');
-  expect(statusNote(card('a', 'learning', 2))).toBe('In your reviews');
-  expect(statusNote(card('a', 'known'))).toBe('Marked known');
-  expect(statusNote(card('a', 'ignored'))).toBe('Ignored · no help, no reviews');
+  expect(statusNote(undefined)).toBe('No card for this word');
+  expect(statusNote(card('a', 'learning'))).toBe('Card added, first review still to come');
+  expect(statusNote(card('a', 'learning', 2))).toBe('Being reviewed');
+  expect(statusNote(card('a', 'known'))).toBe('You know this word');
+  expect(statusNote(card('a', 'ignored'))).toBe('Hidden: no meaning shown, never reviewed');
 });
 
 it('copies with and without furigana', async () => {

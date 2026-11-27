@@ -59,7 +59,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
         if (!r.found) return void (f && setStatus('none'));
         setStatus('watching');
         const prev = linesRef.current.at(-1);
-        if (prev?.text === r.text) return void (f && (f.line = prev));
+        if (prev?.text.startsWith(r.text)) return void (f && (f.line = prev));
         const at = Date.now();
         // The game pauses mid-box at punctuation, so a box is sometimes read twice: first sentence,
         // then the whole text. The second read replaces the first unless the user already fixed it.

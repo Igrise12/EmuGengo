@@ -199,7 +199,8 @@ Replaces the reference's server-made distractors with rules.
 - Refuse to start with fewer than 4 usable options per question. Option counts per difficulty are
   our choice (3 / 4 / 5 to start; the reference's counts were not extracted).
 - **Pop quiz while playing** (optional): every N lines, pause and ask 3–5 questions.
-- Results update `timesCorrect/timesWrong`, not FSRS state (as in the reference).
+- Results update `timesCorrect/timesWrong`, not FSRS state. (Our choice: the third reference pass
+  found that the reference does reschedule the card on a quiz answer.)
 
 ### 3.9 Voice (`app/src/voice/`)
 `speechSynthesis` with a `ja-JP` voice for **Play (V)** and Listening questions. On Linux this needs

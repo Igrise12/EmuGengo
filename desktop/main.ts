@@ -47,8 +47,14 @@ async function start() {
   const shim = join(import.meta.dirname, '../yomitan-shim.cjs');
   session.defaultSession.registerPreloadScript({ type: 'frame', filePath: shim });
   session.defaultSession.registerPreloadScript({ type: 'service-worker', filePath: shim });
-  if (existsSync(join(yomitanDir, 'manifest.json'))) {
-    yomitan = await session.defaultSession.extensions.loadExtension(yomitanDir);
+  // Chromium's spellchecker downloads its dictionaries from a Google server; this app sends nothing out.
+  session.defaultSession.setSpellCheckerEnabled(false);
+  // A broken Yomitan folder must not stop the app from opening.
+  const loaded = existsSync(join(yomitanDir, 'manifest.json'))
+    ? await session.defaultSession.extensions.loadExtension(yomitanDir).catch((e: Error) => console.error(`Yomitan failed to load: ${e.message}`))
+    : null;
+  if (loaded) {
+    yomitan = loaded;
     console.log(`Yomitan ${yomitan.version} loaded from ${yomitanDir}`);
     // Under COEP the page blocks Yomitan's popup iframe (ERR_BLOCKED_BY_RESPONSE) unless the frame opts in.
     const coep = headers['Cross-Origin-Embedder-Policy'];
@@ -60,7 +66,7 @@ async function start() {
       );
     }
   } else {
-    console.warn(`Yomitan not found in ${yomitanDir}; run "npm run fetch:yomitan". Starting without it.`);
+    console.warn(`Yomitan is not loaded from ${yomitanDir}; run "npm run fetch:yomitan". Starting without it.`);
   }
 
   registerIpc();
@@ -87,13 +93,23 @@ function openYomitanPage(page: string) {
     dialog.showMessageBox({ message: `Yomitan is not installed. Run "npm run fetch:yomitan", then restart the app.` });
     return;
   }
-  new BrowserWindow({ width: 1000, height: 800 }).loadURL(`${yomitan.url}${page}`);
+  const w = new BrowserWindow({ width: 1000, height: 800 });
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); // links in Yomitan's pages must not open the web inside the app
+  void w.loadURL(`${yomitan.url}${page}`);
 }
 
 async function openGbaFolder() {
   await mkdir(gbaDir, { recursive: true });
   await shell.openPath(gbaDir);
 }
+
+// Closing the window quits the app; a save still being written must finish first.
+const writing = new Set<Promise<void>>();
+app.on('will-quit', (e) => {
+  if (!writing.size) return;
+  e.preventDefault();
+  void Promise.allSettled([...writing]).then(() => app.quit());
+});
 
 function registerIpc() {
   const handle = (name: string, fn: (...args: any[]) => unknown) =>
@@ -104,7 +120,11 @@ function registerIpc() {
   handle('listRoms', () => listRoms(gbaDir));
   handle('readRom', (name) => readRom(gbaDir, name));
   handle('readSave', (name) => readSave(savesDir, name));
-  handle('writeSave', (name, bytes) => writeSave(savesDir, name, bytes));
+  handle('writeSave', (name, bytes) => {
+    const p = writeSave(savesDir, name, bytes);
+    writing.add(p);
+    return p.finally(() => writing.delete(p));
+  });
   handle('openGbaFolder', openGbaFolder);
   handle('openYomitanSettings', () => openYomitanPage('settings.html'));
   if (dev) handle('saveTestFrame', (game, png, text, regions) => saveTestFrame(join(root, 'test/frames'), game, png, text, regions));

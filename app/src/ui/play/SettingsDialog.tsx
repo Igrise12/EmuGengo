@@ -166,7 +166,6 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
               onChange={(e) => update({ hoverDelayMs: Math.max(0, Number(e.target.value) || 0) })}
             />
           </label>
-          <Check label="Yomitan (hold Shift over a word)" checked={s.yomitan} onChange={(v) => update({ yomitan: v })} />
           {platform.openYomitanSettings && (
             <button className="play-btn" onClick={() => platform.openYomitanSettings!()}>
               Open Yomitan settings

@@ -71,7 +71,11 @@ export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): 
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const db = await openDb();
-      const rom = await metaFor(db, await listRoms(db), file.name, bytes);
+      const known = await listRoms(db);
+      const { id } = await romInfo(bytes);
+      if (known.some((r) => r.id !== id && r.fileName.toLowerCase() === file.name.toLowerCase()))
+        throw new Error('another game already uses this file name, and their saves would overwrite each other. Rename the file first.');
+      const rom = await metaFor(db, known, file.name, bytes);
       unhide(file.name);
       onPlay(rom, bytes);
     } catch (e) {

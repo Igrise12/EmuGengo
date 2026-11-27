@@ -23,6 +23,16 @@ describe('ROM and save files', () => {
     await expect(readRom(dir, '../game.gba')).rejects.toThrow();
   });
 
+  it('overlapping writes to one save both finish and leave one whole file', async () => {
+    const saves = join(dir, 'saves2');
+    const a = new Uint8Array(600_000).fill(1);
+    const b = new Uint8Array(500_000).fill(2);
+    await Promise.all([writeSave(saves, 'game.state1', a), writeSave(saves, 'game.state1', b)]);
+    const got = new Uint8Array((await readSave(saves, 'game.state1'))!);
+    expect([a, b].some((x) => x.length === got.length && got.every((v) => v === x[0]))).toBe(true);
+    expect(readdirSync(saves)).toEqual(['game.state1']);
+  });
+
   it('writes saves atomically and reads them back; missing is null', async () => {
     const saves = join(dir, 'saves');
     expect(await readSave(saves, 'game.sav')).toBeNull();

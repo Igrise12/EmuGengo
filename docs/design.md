@@ -113,8 +113,9 @@ A sheet over the panel, modeled on the reference's word card.
 - **Header:** part of speech (+ JLPT level when known), the word with furigana, reading and romaji,
   "Dictionary form", a play button, close.
 - **Status switch:** **Learning · Known · Ignored**, with a one-line note per state:
-  "Not in your cards yet" · "In your cards · not reviewed yet" · "In your reviews" ·
-  "Marked known" · "Ignored · no help, no reviews". Choosing **Learning** adds the card.
+  "No card for this word" · "Card added, first review still to come" · "Being reviewed" ·
+  "You know this word" · "Hidden: no meaning shown, never reviewed" (our own wording, not the
+  reference's). Choosing **Learning** adds the card.
 - **Tabs:**
   - **Meaning:** "Here" (the best-ranked sense), **Other meanings** (the remaining senses and
     entries), **Examples** (the context line from the game, plus any example sentences the dictionary
@@ -122,8 +123,8 @@ A sheet over the panel, modeled on the reference's word card.
   - **Grammar:** the word's form ("past of 食べる") and matched patterns, each with title, level
     and note. Shown only when there is something to show.
   - **Characters:** each kanji's meanings, readings, stroke count and level (KANJIDIC).
-- **Notices:** "Not in the dictionary" for names and slang (offer *Edit meaning*); "Reading from
-  the dictionary doesn't match what the screen shows" when the OCR'd form and its reading disagree.
+- **Notices:** "Not in the dictionary" for names and slang (offer *Edit meaning*); a note that the
+  dictionary reading differs from the text that was read, when the OCR'd form and its reading disagree.
 - **Footer:** Copy. (Yomitan stays one Shift+hover away.)
 
 ### 2.7 Flashcards tab
@@ -160,7 +161,7 @@ A sheet over the panel, modeled on the reference's word card.
 - Needs at least 4 usable words; otherwise: "Add a few more words first."
 
 ### 2.9 Game menu
-Save / load (slots + autosave), game speed, fullscreen, text size, controls, open Settings. The
+Save / load (slots + autosave; a game resumes from its autosave when opened), game speed, fullscreen, text size, controls, open Settings. The
 window menu has **Yomitan → Settings / Search** (Yomitan's own windows) and **Open GBA folder**.
 
 ## 3. Controls
@@ -183,8 +184,9 @@ Panel keys do not fire while a text field is focused. All bindings are rebindabl
 
 - A word is *new* until it has a card or a status. Known and Ignored words get no chips; Ignored
   words also get no gloss.
-- Furigana shows on kanji words by default; a level preset (Starter / Building / Reading /
-  Immersion) sets which aids are on, as in the reference.
+- Furigana shows on kanji words by default; a level preset (All words / New words / Furigana only /
+  No help; the idea follows the reference, the names are ours) sets which aids are on. Words marked
+  Learning keep their aids; Known and Ignored words lose them under the middle two presets.
 - The grammar box lists only patterns above your chosen level cutoff if you set one.
 - FSRS decides review timing; the app never overrides it except through suspend and Known.
 

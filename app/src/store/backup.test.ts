@@ -70,7 +70,14 @@ test('a malformed backup throws and leaves existing data untouched', async () =>
   const badBlob = structuredClone(good);
   badBlob.stores.history[0].image = { $blob: '***', type: 'image/png' };
 
+  const emptyRegions = structuredClone(good);
+  emptyRegions.stores.roms[0].regions = {}; // would make every read of that game throw
+  const wildAutosave = structuredClone(good);
+  wildAutosave.settings.autosaveSec = 0.001;
+
   for (const text of [
+    JSON.stringify(emptyRegions),
+    JSON.stringify(wildAutosave),
     'not json',
     '{}',
     JSON.stringify({ ...good, format: 'other' }),

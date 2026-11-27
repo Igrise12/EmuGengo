@@ -344,7 +344,7 @@ function Summary({ run, onClose, closeLabel }: { run: Run; onClose(): void; clos
             ))}
           </ul>
           <button type="button" onClick={addMissed} disabled={added}>
-            {added ? '✓ In your reviews' : 'Add missed words to reviews'}
+            {added ? '✓ Added to reviews' : 'Add missed words to reviews'}
           </button>
         </>
       ) : (
