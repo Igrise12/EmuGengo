@@ -1,0 +1,12 @@
+node_modules/
+dist/
+desktop/dist/
+# your ROMs and saves: never committed, never shipped
+GBA/
+# third-party reference code: never committed, never shipped
+bundles/
+# downloaded or generated data (fetched by scripts, not committed)
+.cache/
+app/public/dict-data/
+app/public/dict/
+app/public/tesseract/

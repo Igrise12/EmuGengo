@@ -1,0 +1,92 @@
+/* Design tokens (docs/design.md §5). Dark by default; light via [data-theme="light"] or system. */
+:root {
+  color-scheme: dark;
+  --bg: #17181c;
+  --surface: #20222a;
+  --surface-2: #2a2d38;
+  --border: #3a3e4c;
+  --text: #ecebe6;
+  --text-dim: #a6a8b3;
+  --accent: #f2a65a;
+  --accent-text: #1b1206;
+  --good: #7fc98a;
+  --bad: #e5736b;
+  --focus: #8ab4ff;
+
+  /* Subtle underline colour per part of speech; never the only signal. */
+  --pos-noun: #7fb2e5;
+  --pos-verb: #e58f7f;
+  --pos-adj: #9ad18b;
+  --pos-adv: #d6b56a;
+  --pos-other: #8f93a3;
+
+  --font-ja: 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --font-ui: 'Inter', 'Noto Sans', system-ui, sans-serif;
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
+
+  --text-scale: 1; /* Settings → Panel → text size */
+  --size-ja: calc(1.5rem * var(--text-scale));
+  --size-rt: calc(0.75rem * var(--text-scale)); /* furigana ≈ 50 % */
+  --size-ui: 0.9375rem;
+  --size-small: 0.8125rem;
+
+  --radius: 8px;
+  --gap: 12px;
+  --motion: 150ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f3ec;
+  --surface: #ffffff;
+  --surface-2: #efeadf;
+  --border: #d5cfc2;
+  --text: #22232a;
+  --text-dim: #5e6070;
+  --accent: #b9591a;
+  --accent-text: #ffffff;
+  --good: #2e7d3c;
+  --bad: #b3352c;
+  --focus: #1d5fd1;
+  --pos-noun: #2a6db0;
+  --pos-verb: #b0492f;
+  --pos-adj: #3d7f2e;
+  --pos-adv: #8a6a14;
+  --pos-other: #6b6e7c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: var(--size-ui) / 1.45 var(--font-ui);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[lang='ja'] {
+  font-family: var(--font-ja);
+}
+
+canvas.gba {
+  image-rendering: pixelated;
+}
