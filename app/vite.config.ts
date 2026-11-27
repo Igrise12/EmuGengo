@@ -14,6 +14,6 @@ export default defineConfig({
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
   },
   // mgba.js finds mgba.wasm and its own pthread worker script via import.meta.url; pre-bundling would move it.
-  optimizeDeps: { exclude: ['@thenick775/mgba-wasm'] },
+  optimizeDeps: { exclude: ['@thenick775/mgba-wasm'], include: ['tesseract.js'] },
   build: { outDir: '../dist', emptyOutDir: true },
 });

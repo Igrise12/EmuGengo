@@ -1,0 +1,234 @@
+// "Mark the text boxes" overlay (design §2.2): drag boxes over the paused game in 240×160 pixel space.
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import type { EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
+import { platform } from '../../platform/index.ts';
+import { clampRect, dragRect, H, REGION_PRESETS, toGba, W } from './logic.ts';
+
+type Box = keyof Regions;
+type Draft = Partial<Regions>;
+
+const BOXES: { key: Box; label: string; ask: string }[] = [
+  { key: 'dialogue', label: 'Dialogue', ask: 'Drag a box around the dialogue text.' },
+  { key: 'speaker', label: 'Speaker', ask: 'Optional: drag a box around the speaker name.' },
+  { key: 'ignore', label: 'Ignore area', ask: 'Optional: drag a box over the blinking arrow so it is left out.' },
+];
+
+interface Props {
+  rom: RomMeta;
+  emu: EmuCore | null;
+  canvas: HTMLCanvasElement;
+  side: 'left' | 'right';
+  readNow(regions?: Regions): Promise<Line | null>;
+  onSave(regions: Regions): void;
+  onClose(): void;
+}
+
+export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [draft, setDraft] = useState<Draft>(rom.regions ?? {});
+  const [active, setActive] = useState<Box>('dialogue');
+  const [box, setBox] = useState(() => canvas.getBoundingClientRect());
+  const anchor = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    const ro = new ResizeObserver(() => setBox(canvas.getBoundingClientRect()));
+    ro.observe(canvas);
+    return () => {
+      ro.disconnect();
+      d.close();
+    };
+  }, []);
+
+  const set = (key: Box, r: Rect | undefined) => setDraft((d) => ({ ...d, [key]: r }));
+
+  const down = (e: PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    anchor.current = toGba(e.clientX, e.clientY, box);
+  };
+  const move = (e: PointerEvent) => {
+    if (anchor.current) set(active, dragRect(anchor.current, toGba(e.clientX, e.clientY, box)));
+  };
+  const up = () => {
+    if (!anchor.current) return;
+    anchor.current = null;
+    // Walk through the steps the first time: dialogue → speaker → ignore.
+    const next = BOXES[BOXES.findIndex((b) => b.key === active) + 1];
+    if (next && !draft[next.key]) setActive(next.key);
+  };
+
+  const ready = draft.dialogue ? (draft as Regions) : null;
+  const ask = BOXES.find((b) => b.key === active)!.ask;
+  const r = draft[active];
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+
+  return (
+    <dialog
+      ref={ref}
+      className="play-boxes"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div
+        className="play-boxes-screen"
+        style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        aria-hidden="true"
+      >
+        {BOXES.map(({ key, label }) => {
+          const b = draft[key];
+          return (
+            b && (
+              <div
+                key={key}
+                className="play-box"
+                data-box={key}
+                data-active={key === active}
+                style={{ left: pct(b.x, W), top: pct(b.y, H), width: pct(b.w, W), height: pct(b.h, H) }}
+              >
+                <span>{label}</span>
+              </div>
+            )
+          );
+        })}
+      </div>
+
+      <section className="play-boxes-card" data-side={side}>
+        <h2 id={titleId}>Mark the text boxes</h2>
+        <p className="play-boxes-ask" aria-live="polite">
+          {ask}
+        </p>
+
+        <div className="play-row" role="group" aria-label="Box to draw">
+          {BOXES.map(({ key, label }) => (
+            <button key={key} className="play-btn" aria-pressed={key === active} onClick={() => setActive(key)}>
+              {label}
+              {draft[key] ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+
+        <fieldset className="play-group">
+          <legend>{BOXES.find((b) => b.key === active)!.label} box, in game pixels</legend>
+          <div className="play-row">
+            {(['x', 'y', 'w', 'h'] as const).map((f) => (
+              <label key={f} className="play-num">
+                {f}
+                <input
+                  type="number"
+                  min={0}
+                  max={f === 'x' || f === 'w' ? W : H}
+                  value={r?.[f] ?? ''}
+                  placeholder="–"
+                  onChange={(e) => set(active, clampRect({ ...(r ?? { x: 0, y: 0, w: W, h: H }), [f]: Number(e.target.value) }))}
+                />
+              </label>
+            ))}
+            {active !== 'dialogue' && r && (
+              <button className="play-btn" onClick={() => set(active, undefined)}>
+                Remove
+              </button>
+            )}
+          </div>
+        </fieldset>
+
+        <div className="play-row">
+          <span>Presets:</span>
+          <button className="play-btn" onClick={() => setDraft(REGION_PRESETS.bottom)}>
+            Bottom box
+          </button>
+          <button className="play-btn" onClick={() => setDraft(REGION_PRESETS.whole)}>
+            Whole screen
+          </button>
+        </div>
+
+        <TestRead regions={ready} rom={rom} emu={emu} readNow={readNow} />
+
+        <div className="play-row play-end">
+          <button className="play-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="play-btn play-btn-primary" disabled={!ready} onClick={() => ready && onSave(ready)}>
+            Save boxes
+          </button>
+        </div>
+      </section>
+    </dialog>
+  );
+}
+
+/** Test read + (dev builds) Save test frame. Shown in this overlay and in Settings → Text boxes. */
+export function TestRead({ regions, rom, emu, readNow }: { regions: Regions | null; rom: RomMeta; emu: EmuCore | null; readNow(r?: Regions): Promise<Line | null> }) {
+  const [result, setResult] = useState<{ line: Line | null; url?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [truth, setTruth] = useState('');
+  const [saved, setSaved] = useState('');
+
+  useEffect(() => () => void (result?.url && URL.revokeObjectURL(result.url)), [result]);
+
+  async function test() {
+    if (!regions) return;
+    setBusy(true);
+    try {
+      const line = await readNow(regions);
+      setResult({ line, url: line?.image && URL.createObjectURL(line.image) });
+      if (line) setTruth(line.text);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveFrame() {
+    if (!emu || !regions || !platform.saveTestFrame) return;
+    const c = new OffscreenCanvas(W, H);
+    c.getContext('2d')!.putImageData(emu.frame(), 0, 0);
+    const png = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    try {
+      await platform.saveTestFrame(rom.fileName.replace(/\.gba$/i, ''), png, truth, regions);
+      setSaved('Test frame saved.');
+    } catch (e) {
+      setSaved(`Could not save the test frame: ${(e as Error).message}`);
+    }
+  }
+
+  return (
+    <div className="play-test">
+      <button className="play-btn" disabled={!regions || !emu || busy} onClick={test}>
+        {busy ? 'Reading…' : 'Test read'}
+      </button>
+      <div aria-live="polite">
+        {result &&
+          (result.line ? (
+            <>
+              {result.url && <img className="play-test-img" src={result.url} alt="The box as the reader sees it" />}
+              <p lang="ja" className="play-test-text">
+                {result.line.speaker && <b>{result.line.speaker}: </b>}
+                {result.line.text}
+              </p>
+            </>
+          ) : (
+            <p>No Japanese text found in the box.</p>
+          ))}
+      </div>
+      {platform.saveTestFrame && (
+        <div className="play-group">
+          <label className="play-field">
+            Correct text for this frame (dev)
+            <textarea lang="ja" rows={2} value={truth} onChange={(e) => setTruth(e.target.value)} />
+          </label>
+          <button className="play-btn" disabled={!regions || !emu || !truth.trim()} onClick={saveFrame}>
+            Save test frame
+          </button>
+          {saved && <p role="status">{saved}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

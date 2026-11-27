@@ -1,0 +1,331 @@
+/* Text tab (docs/design.md §2.3–2.6, §5). Tokens come from ui/theme.css. */
+.panel-text {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap);
+}
+
+.panel-text p,
+.panel-text h2,
+.panel-text h3 {
+  margin: 0;
+}
+
+.panel-text button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.panel-text button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.panel-text button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.panel-text kbd {
+  font: var(--size-small) var(--font-pixel);
+  font-size: 0.625rem;
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+
+.panel-head,
+.panel-pager,
+.panel-tools,
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-head {
+  justify-content: space-between;
+}
+
+.panel-spacer {
+  flex: 1;
+}
+
+.panel-dim {
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+
+.panel-line {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+
+.panel-speaker {
+  color: var(--accent);
+  margin-bottom: 4px !important;
+}
+
+/* The sentence. Every word is an inline-block (not flex: Yomitan reads a flex item as a new line)
+   so its gloss can sit under it; the gloss and romaji are generated content, not DOM text, so the
+   Japanese stays one unbroken run for Yomitan. Tall line-height leaves room for furigana. */
+.panel-sentence {
+  font-size: var(--size-ja);
+  line-height: 2.2;
+  overflow-wrap: anywhere;
+}
+
+/* Particles and punctuation stay plain inline text so line breaking keeps 。 and 」 off a line start. */
+.panel-word {
+  display: inline-block;
+  vertical-align: top;
+  text-align: center;
+}
+
+.panel-text ruby {
+  ruby-align: center;
+}
+
+.panel-sentence rt {
+  font-size: var(--size-rt);
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.panel-word {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+/* On an inner span: a decoration on the word would also underline its gloss. */
+.panel-ja {
+  text-decoration: underline dotted var(--pos-other);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.panel-word:hover {
+  background: var(--surface-2);
+}
+
+.panel-pos-noun .panel-ja {
+  text-decoration-color: var(--pos-noun);
+}
+.panel-pos-verb .panel-ja {
+  text-decoration-color: var(--pos-verb);
+}
+.panel-pos-adj .panel-ja {
+  text-decoration-color: var(--pos-adj);
+}
+.panel-pos-adv .panel-ja {
+  text-decoration-color: var(--pos-adv);
+}
+
+.panel-word[data-gloss]::after,
+.panel-word[data-romaji]::after {
+  display: block;
+  max-width: 8rem;
+  margin: -0.55em auto 0.2em;
+  padding: 0 0.3em; /* keeps neighbouring glosses apart */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font: var(--size-small) / 1.25 var(--font-ui);
+  color: var(--text-dim);
+}
+.panel-word[data-gloss]::after {
+  content: attr(data-gloss);
+}
+.panel-word[data-romaji]::after {
+  content: attr(data-romaji);
+}
+.panel-word[data-romaji][data-gloss]::after {
+  content: attr(data-romaji) '\A' attr(data-gloss);
+}
+
+.panel-tools {
+  gap: 4px;
+}
+
+.panel-tools button {
+  padding: 4px 6px;
+}
+
+.panel-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel-edit label,
+.panel-meaning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panel-text textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.panel-message:empty {
+  display: none;
+}
+
+.panel-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--gap);
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.panel-level {
+  font: 0.625rem var(--font-pixel);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.panel-chips button {
+  border-radius: 999px;
+}
+
+.panel-chips button:disabled {
+  opacity: 1;
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.panel-tip {
+  position: fixed;
+  z-index: 10;
+  max-width: 320px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.panel-tip-word {
+  font-size: 1.125rem;
+}
+
+.panel-card {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panel-card-head {
+  position: relative;
+}
+
+.panel-card-head h2 {
+  font-size: var(--size-ja);
+  line-height: 2.2;
+  font-weight: 500;
+}
+
+.panel-card-head h2 rt {
+  font-size: var(--size-rt);
+  color: var(--text-dim);
+}
+
+.panel-card-head .panel-row {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.panel-card h3 {
+  font-size: var(--size-small);
+  color: var(--text-dim);
+  margin-top: 8px;
+}
+
+.panel-card ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.panel-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panel-switch,
+.panel-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.panel-switch button,
+.panel-tabs button {
+  flex: 1;
+}
+
+.panel-notice {
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+}
+
+.panel-kanji {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+}
+
+.panel-kanji-literal {
+  font-size: 2.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-word,
+  .panel-text button {
+    transition: background var(--motion);
+  }
+}

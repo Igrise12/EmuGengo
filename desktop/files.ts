@@ -14,7 +14,7 @@ const isRom = (name: string) => /\.gba$/i.test(name);
 
 export async function listRoms(gbaDir: string): Promise<{ name: string; size: number }[]> {
   const entries = await readdir(gbaDir, { withFileTypes: true }).catch(() => []);
-  const roms = entries.filter((e) => e.isFile() && isRom(e.name));
+  const roms = entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isRom(e.name));
   return Promise.all(roms.map(async (e) => ({ name: e.name, size: (await stat(join(gbaDir, e.name))).size })));
 }
 

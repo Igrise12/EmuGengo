@@ -122,5 +122,21 @@ function menu() {
         { label: 'Search', click: () => openYomitanPage('search.html') },
       ],
     },
+    { label: 'Help', submenu: [{ label: 'About and licences', click: () => void dialog.showMessageBox({ message: 'GBA Text Reader', detail: about() }) }] },
   ]);
 }
+
+// Attribution the licences require (docs/project_brief.md, Constraints → Legal).
+const about = () => `Version ${app.getVersion()}. Everything runs on this computer; the app sends nothing out.
+
+Bundled or loaded software:
+• Yomitan ${yomitan?.version ?? '(not installed)'}: GPL-3.0 (loaded unmodified; its LICENSE is in the yomitan folder of the app's data directory)
+• mGBA (WebAssembly build @thenick775/mgba-wasm): MPL-2.0
+• Tesseract.js and Tesseract Japanese data: Apache-2.0
+• kuromoji and the IPADIC dictionary: Apache-2.0 and the NAIST licence
+• ts-fsrs, WanaKana, React, Vite, Electron and Chromium: their own open-source licences
+
+Dictionary data:
+JMdict and KANJIDIC2 are the property of the Electronic Dictionary Research and Development Group (EDRDG) and are used under its licence, CC BY-SA 4.0, via the jmdict-simplified project. The licence text and the release used are under Settings → Data.
+
+No game is included. Use ROMs you dumped yourself.`;

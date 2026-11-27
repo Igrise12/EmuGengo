@@ -64,7 +64,7 @@ export function buildQuiz(input: {
     usable.filter((c) => KINDS[o.type].includes(c.kind)),
     random,
   );
-  if (!targets.length) return { questions: [], problems: ['Add a few more words first.'] };
+  if (usable.length < MIN_OPTIONS || !targets.length) return { questions: [], problems: ['Add a few more words first.'] };
 
   const isRecent = (c: Card) =>
     recent.cardIds.includes(c.id) || recent.lines.some((l) => l.includes(c.term) || l === c.context?.text);
@@ -177,7 +177,7 @@ export function misspellings(term: string): string[] {
     const kata = /[ァ-ヺ]/.test(c);
     for (const s of SWAPS.get(c) ?? []) put(i, s);
     if (/[っッー]/.test(c)) put(i, '');
-    if (i > 0 && (kata || /[ぁ-ゖ]/.test(c)) && !NO_SOKUON.test(c) && !/[っッ]/.test(ch[i - 1]))
+    if (i > 0 && (kata || /[ぁ-ゖ]/.test(c)) && !NO_SOKUON.test(c) && /[ぁ-ゖァ-ヺ]/.test(ch[i - 1]) && !/[っッ]/.test(ch[i - 1]))
       put(i, (kata ? 'ッ' : 'っ') + c);
     if (O_ROW.includes(c)) {
       if (ch[i + 1] === 'う') put(i + 1, ''); // こう → こ

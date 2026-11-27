@@ -1,0 +1,576 @@
+/* Library, Play, menu, boxes overlay and Settings. Tokens come from ui/theme.css. */
+
+.play-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.play-dim {
+  color: var(--text-dim);
+}
+.play-error {
+  color: var(--bad);
+}
+.play-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.play-end {
+  justify-content: flex-end;
+}
+.play-spacer {
+  flex: 1;
+}
+
+kbd {
+  font: 0.75rem var(--font-pixel);
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ── Controls ── */
+.play-btn {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background var(--motion), border-color var(--motion);
+}
+.play-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.play-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.play-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+.play-btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.play-btn-primary kbd {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+.play-icon {
+  padding: 6px 10px;
+  line-height: 1;
+}
+.play-link {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.play-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+.play-field input,
+.play-field select,
+.play-field textarea,
+.play-num input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.play-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0;
+}
+.play-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 8px 0;
+  padding: 8px 12px;
+}
+.play-num {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.play-num input {
+  width: 4.5em;
+}
+
+/* ── Splash, banner ── */
+.play-splash {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.play-progress {
+  width: min(360px, 80vw);
+  accent-color: var(--accent);
+}
+.play-banner {
+  padding: 8px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--bad);
+}
+
+/* ── Library ── */
+.play-library {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.play-library-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.play-cards {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+/* A cartridge: notched top, label window. */
+.play-cart {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px 6px var(--radius) var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  clip-path: polygon(0 0, 78% 0, 82% 10px, 100% 10px, 100% 100%, 0 100%);
+}
+.play-cart-label {
+  font: 0.75rem var(--font-pixel);
+  background: linear-gradient(135deg, var(--accent), var(--pos-noun));
+  color: var(--accent-text);
+  border-radius: 4px;
+  padding: 18px 10px;
+  margin-top: 6px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.play-cart-title {
+  font-size: 1.1rem;
+  margin: 4px 0 0;
+}
+.play-cart-file,
+.play-cart-meta {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.play-cart .play-row {
+  margin-top: auto;
+}
+.play-empty {
+  padding: 32px 0;
+}
+
+/* ── Play ── */
+.play {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.play[data-side='left'] {
+  flex-direction: row-reverse;
+}
+.play-game {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.play-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #000;
+}
+.play-stage:focus-visible {
+  outline-offset: -2px;
+}
+.play-stage > p,
+.play-stage > div {
+  position: absolute;
+}
+.play-canvas {
+  position: absolute;
+}
+.play-paused {
+  bottom: 8px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.play-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+.play-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.play-read {
+  padding: 10px 22px;
+  font-size: 1.05rem;
+}
+.play-notice {
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+.play-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--size-small);
+}
+.play-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.play-chip[data-status='reading'] .play-dot {
+  background: var(--accent);
+}
+.play-chip[data-status='off'] .play-dot {
+  background: var(--text-dim);
+}
+.play-chip[data-status='none'] .play-dot,
+.play-chip[data-status='nobox'] .play-dot {
+  background: var(--bad);
+}
+
+.play-panel {
+  /* theme.css computes these on :root; recompute here so the text size reaches the panel only. */
+  --size-ja: calc(1.5rem * var(--text-scale));
+  --size-rt: calc(0.75rem * var(--text-scale));
+  font-size: calc(var(--size-ui) * var(--text-scale));
+  width: var(--panel-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.play[data-side='left'] .play-panel {
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+.play-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.play-tab {
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.play-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.play-tabs .play-icon {
+  margin-bottom: 4px;
+}
+.play-tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+/* Narrow windows: game on top, panel below. */
+@media (max-width: 860px) {
+  .play,
+  .play[data-side='left'] {
+    flex-direction: column;
+  }
+  .play-game {
+    flex: none;
+    height: 60vh;
+  }
+  .play-panel,
+  .play[data-side='left'] .play-panel {
+    width: auto;
+    flex: 1;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ── Dialogs ── */
+.play-dialog {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+  max-width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+}
+.play-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.play-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.play-dialog-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.play-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  min-width: min(420px, calc(100vw - 64px));
+}
+.play-slots th {
+  text-align: left;
+  padding-right: 12px;
+  font-weight: normal;
+}
+.play-slots td {
+  padding: 2px 4px;
+}
+
+.play-settings {
+  width: min(860px, calc(100vw - 32px));
+  max-width: none;
+  height: min(640px, calc(100vh - 32px));
+}
+.play-settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+.play-settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.play-settings nav {
+  flex: none;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+  padding: 8px;
+}
+.play-settings nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.play-nav {
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.play-nav[aria-current='page'] {
+  color: var(--text);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.play-settings-section {
+  flex: 1;
+  overflow: auto;
+  padding: 0 20px 20px;
+}
+.play-binds {
+  border-collapse: collapse;
+}
+.play-binds th,
+.play-binds td {
+  text-align: left;
+  padding: 3px 10px 3px 0;
+}
+.play-binds tbody th {
+  font-weight: normal;
+}
+@media (max-width: 600px) {
+  .play-settings-body {
+    flex-direction: column;
+  }
+  .play-settings nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .play-settings nav ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .play-nav {
+    width: auto;
+  }
+}
+
+/* ── Mark the text boxes ── */
+.play-boxes {
+  /* Fills the window; the game stays visible under a transparent backdrop. */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.play-boxes::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.play-boxes-screen {
+  position: fixed;
+  cursor: crosshair;
+  touch-action: none;
+  outline: 2px dashed var(--accent);
+}
+.play-box {
+  position: absolute;
+  border: 2px solid var(--pos-noun);
+  background: rgb(127 178 229 / 0.15);
+  pointer-events: none;
+}
+.play-box[data-box='speaker'] {
+  border-color: var(--pos-adj);
+  border-style: dashed;
+}
+.play-box[data-box='ignore'] {
+  border-color: var(--bad);
+  border-style: dotted;
+  background: rgb(229 115 107 / 0.25);
+}
+.play-box[data-active='true'] {
+  border-width: 3px;
+}
+.play-box span {
+  position: absolute;
+  top: -1.4em;
+  left: -2px;
+  font: 0.7rem var(--font-pixel);
+  background: var(--surface);
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+.play-boxes-card {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+.play-boxes-card[data-side='left'] {
+  right: auto;
+  left: 16px;
+}
+.play-boxes-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.play-boxes-ask {
+  font-weight: 600;
+}
+@media (max-width: 860px) {
+  .play-boxes-card,
+  .play-boxes-card[data-side='left'] {
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-height: 38vh;
+  }
+}
+.play-test {
+  margin: 8px 0;
+}
+.play-test-img {
+  display: block;
+  max-width: 100%;
+  image-rendering: pixelated;
+  margin: 8px 0;
+  background: #fff;
+}
+.play-test-text {
+  font-size: 1.2rem;
+}

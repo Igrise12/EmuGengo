@@ -65,6 +65,11 @@ export class Emu implements EmuCore {
     this.m.setFastForwardMultiplier(x >= 1 ? Math.round(x) : -Math.round(1 / x));
   }
 
+  /** 0 = silent, 1 = normal. */
+  setVolume(v: number): void {
+    this.m.setVolume(v);
+  }
+
   frame(): ImageData {
     this.out.drawImage(this.canvas, 0, 0, 240, 160);
     return this.out.getImageData(0, 0, 240, 160);

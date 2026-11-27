@@ -158,19 +158,26 @@ test('rule-made misspellings', () => {
 });
 
 test('refuses a question with fewer than 4 usable options and says why', () => {
+  // Four cards, but two share a meaning: asking for the meaning leaves only 3 distinct options.
+  const twin = card('きょう', 'きょう', DECK[0].meaning, DECK[0].pos);
+  const r = buildQuiz({
+    cards: [...DECK.slice(0, 3), twin],
+    recent: NO_RECENT,
+    options: opts({ difficulty: 'normal', direction: 'meaning' }),
+    random: seeded(1),
+  });
+  expect(r.problems.some((p) => /only 3 usable options.*needs 4/.test(p))).toBe(true);
+});
+
+test('refuses to start with fewer than 4 usable words, even with dictionary padding', () => {
   const three = DECK.slice(0, 3);
-  const r = buildQuiz({ cards: three, recent: NO_RECENT, options: opts({ difficulty: 'normal' }), random: seeded(1) });
-  expect(r.questions).toEqual([]);
-  expect(r.problems).toHaveLength(3);
-  expect(r.problems[0]).toMatch(/only 3 usable options.*needs 4/);
-  // Easy shows 3 options but still needs 4 usable ones.
-  expect(buildQuiz({ cards: three, recent: NO_RECENT, options: opts({ difficulty: 'easy' }), random: seeded(1) }).questions).toEqual([]);
-  // Dictionary padding makes it possible.
   const padding: Word[] = [{ term: '書く', reading: 'かく', meaning: 'to write', pos: 'v5k' }];
-  expect(buildQuiz({ cards: three, recent: NO_RECENT, padding, options: opts({}), random: seeded(1) }).questions).toHaveLength(3);
-  expect(buildQuiz({ cards: [], recent: NO_RECENT, options: opts({}), random: seeded(1) }).problems).toEqual([
-    'Add a few more words first.',
-  ]);
+  for (const cards of [three, []])
+    expect(buildQuiz({ cards, recent: NO_RECENT, padding, options: opts({}), random: seeded(1) })).toEqual({
+      questions: [],
+      problems: ['Add a few more words first.'],
+    });
+  expect(buildQuiz({ cards: DECK.slice(0, 4), recent: NO_RECENT, options: opts({}), random: seeded(1) }).questions).toHaveLength(4);
 });
 
 test('Mixed takes ~60 % from recent activity; Recent only recent', () => {

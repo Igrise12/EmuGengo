@@ -89,12 +89,15 @@ crate as a sidecar (see `later/rust-tauri/`).
 - **Regions** per ROM, in 240×160 pixel space: `dialogue` (required), `speaker` (optional name tag,
   as in the reference), plus a "whole screen" preset for menus. An optional `ignore` rectangle masks
   the blinking ▼ arrow.
-- **TextWatcher** (every ~100 ms): hash each region's pixels; when a region's hash is unchanged for
-  3 checks (~300 ms) **and** differs from the last text read, the text has settled → run OCR.
+- **TextWatcher** (every ~100 ms): hash each region's text mask; when the hash is unchanged for
+  5 checks (~500 ms) **and** differs from the last text read, the text has settled → run OCR.
   Typewriter text is therefore read only once finished. **Space** (Read now) skips the check.
-- **Preprocess:** copy the region to a canvas at 4× with `imageSmoothingEnabled = false`, grey, Otsu
-  threshold, flip so text is dark on white, add a white border (~10 px). Starting values, to be
-  tuned on the test frames.
+  (5, not 3: Gyakuten Saiban pauses 170–350 ms at punctuation. If a box is still read in two
+  parts, the second read replaces the first.)
+- **Preprocess** (measured on 10 smoke frames, 2026-11-28): crop at 1× (upscaling made Tesseract
+  worse: 39 % error at 4×, 14 % at 1×), grey = the brightest of R, G, B (luma hid the green text),
+  three-level Otsu (the text box is see-through), text dark on white, white border of 10 px.
+  To be re-tuned on the user's test frames.
 - A read produces a **Line** `{ id, romId, at, speaker?, text, frameHash, image? }`; the frame crop
   is kept as a small PNG blob so cards can show the original screen.
 - **Test frames (dev tool):** Settings → Text boxes → *Save test frame* stores the full 240×160
