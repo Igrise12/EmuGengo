@@ -10,7 +10,8 @@ export const APP_PORT = 38417;
 // ── Emulator (§3.1) ──────────────────────────────────────────────────────────────────────────
 
 export interface EmuCore {
-  loadRom(bytes: Uint8Array): Promise<void>;
+  /** `sram` is an existing `.sav` to start from. */
+  loadRom(bytes: Uint8Array, sram?: Uint8Array | null): Promise<void>;
   /** Bit mask in GBA KEYINPUT order: A, B, Select, Start, Right, Left, Up, Down, R, L (bit 0 = A). */
   setKeys(mask: number): void;
   pause(): void;

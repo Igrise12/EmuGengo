@@ -1,0 +1,126 @@
+// Electron shell: one window on a fixed loopback origin, Yomitan loaded as an extension, ROM/save IPC.
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, type Extension } from 'electron';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { listRoms, readRom, readSave, saveTestFrame, writeSave } from './files.ts';
+import { isolationHeaders, serve } from './serve.ts';
+
+const PORT = 38417; // APP_PORT in app/src/contracts.ts
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const dev = process.argv.includes('--dev');
+const root = app.getAppPath();
+const gbaDir = process.env.GBA_DIR || join(root, 'GBA');
+const savesDir = join(gbaDir, 'saves');
+const yomitanDir = join(app.getPath('userData'), 'yomitan');
+const headers = isolationHeaders(process.env.APP_COEP);
+
+let win: BrowserWindow | null = null;
+let yomitan: Extension | null = null;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win?.isMinimized()) win.restore();
+    win?.focus();
+  });
+  app.whenReady().then(start);
+}
+
+async function start() {
+  try {
+    if (dev) {
+      const { createServer } = await import('vite');
+      const vite = await createServer({ configFile: join(root, 'app/vite.config.ts'), server: { headers } });
+      await vite.listen();
+    } else {
+      await serve(join(root, 'dist'), PORT, headers);
+    }
+  } catch (e) {
+    const msg = `Cannot serve the app on ${ORIGIN}: ${(e as Error).message}\nIs another copy (or another program) using port ${PORT}?`;
+    console.error(msg);
+    dialog.showErrorBox('Port in use', msg);
+    return app.exit(1);
+  }
+
+  const shim = join(import.meta.dirname, '../yomitan-shim.cjs');
+  session.defaultSession.registerPreloadScript({ type: 'frame', filePath: shim });
+  session.defaultSession.registerPreloadScript({ type: 'service-worker', filePath: shim });
+  if (existsSync(join(yomitanDir, 'manifest.json'))) {
+    yomitan = await session.defaultSession.extensions.loadExtension(yomitanDir);
+    console.log(`Yomitan ${yomitan.version} loaded from ${yomitanDir}`);
+    // Under COEP the page blocks Yomitan's popup iframe (ERR_BLOCKED_BY_RESPONSE) unless the frame opts in.
+    const coep = headers['Cross-Origin-Embedder-Policy'];
+    if (coep) {
+      session.defaultSession.webRequest.onHeadersReceived({ urls: [`${yomitan.url}*`] }, (d, cb) =>
+        cb(d.resourceType !== 'subFrame' ? {} : {
+          responseHeaders: { ...d.responseHeaders, 'Cross-Origin-Embedder-Policy': [coep], 'Cross-Origin-Resource-Policy': ['cross-origin'] },
+        }),
+      );
+    }
+  } else {
+    console.warn(`Yomitan not found in ${yomitanDir}; run "npm run fetch:yomitan". Starting without it.`);
+  }
+
+  registerIpc();
+  Menu.setApplicationMenu(menu());
+  win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload.cjs'),
+      additionalArguments: dev ? ['--app-dev'] : [],
+    },
+  });
+  // window.platform must only ever be reachable from our own origin.
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(ORIGIN + '/')) e.preventDefault();
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('closed', () => (win = null));
+  await win.loadURL(ORIGIN + '/');
+}
+
+function openYomitanPage(page: string) {
+  if (!yomitan) {
+    dialog.showMessageBox({ message: `Yomitan is not installed. Run "npm run fetch:yomitan", then restart the app.` });
+    return;
+  }
+  new BrowserWindow({ width: 1000, height: 800 }).loadURL(`${yomitan.url}${page}`);
+}
+
+async function openGbaFolder() {
+  await mkdir(gbaDir, { recursive: true });
+  await shell.openPath(gbaDir);
+}
+
+function registerIpc() {
+  const handle = (name: string, fn: (...args: any[]) => unknown) =>
+    ipcMain.handle(`platform:${name}`, (e, ...args) => {
+      if (!e.senderFrame || new URL(e.senderFrame.url).origin !== ORIGIN) throw new Error('not allowed');
+      return fn(...args);
+    });
+  handle('listRoms', () => listRoms(gbaDir));
+  handle('readRom', (name) => readRom(gbaDir, name));
+  handle('readSave', (name) => readSave(savesDir, name));
+  handle('writeSave', (name, bytes) => writeSave(savesDir, name, bytes));
+  handle('openGbaFolder', openGbaFolder);
+  handle('openYomitanSettings', () => openYomitanPage('settings.html'));
+  if (dev) handle('saveTestFrame', (game, png, text, regions) => saveTestFrame(join(root, 'test/frames'), game, png, text, regions));
+}
+
+function menu() {
+  return Menu.buildFromTemplate([
+    { label: 'File', submenu: [{ label: 'Open GBA folder', click: () => void openGbaFolder() }, { role: 'quit' }] },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    {
+      label: 'Yomitan',
+      submenu: [
+        { label: 'Settings', click: () => openYomitanPage('settings.html') },
+        { label: 'Search', click: () => openYomitanPage('search.html') },
+      ],
+    },
+  ]);
+}

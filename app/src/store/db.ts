@@ -3,7 +3,7 @@
 export const DB_NAME = 'gba-text-reader';
 export const DB_VERSION = 1;
 
-/** Store names. `settings` holds one object under the key "settings". */
+/** Store names. `settings` holds the Settings object under "settings" and the imported dictionary version under "dictVersion". */
 export const STORES = {
   roms: 'roms', // RomMeta, key id
   history: 'history', // Line, key id (`romId/at`), index romId

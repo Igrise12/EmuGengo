@@ -8,7 +8,7 @@
   "scripts": {
     "fetch:yomitan": "node desktop/scripts/fetch-yomitan.ts",
     "build:dict": "node scripts/build-dict.ts",
-    "dev": "echo 'set by the shell agent' && exit 1",
+    "dev": "tsc -p desktop && electron . --dev",
     "build": "vite build --config app/vite.config.ts && tsc -p desktop",
     "start": "electron .",
     "ocr:score": "node scripts/ocr-score.ts",
