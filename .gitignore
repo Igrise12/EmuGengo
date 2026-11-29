@@ -10,3 +10,6 @@ bundles/
 app/public/dict-data/
 app/public/dict/
 app/public/tesseract/
+
+# Screenshots of the reference site taken on your own desktop: kept local, never published
+docs/reference/

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { version } from '../../package.json';
 import type { RomMeta } from './contracts.ts';
 import { importDict } from './dict/dict.ts';
 import { SettingsProvider, useSettings } from './ui/shared.tsx';
@@ -69,6 +70,7 @@ function Root() {
       ) : (
         <Library onPlay={(rom, bytes) => setGame({ rom, bytes })} />
       )}
+      <small className="app-version">v{version}</small>
     </>
   );
 }

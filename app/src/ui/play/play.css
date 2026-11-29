@@ -574,3 +574,13 @@ kbd {
 .play-test-text {
   font-size: 1.2rem;
 }
+
+/* App version, bottom right of the window. Never takes clicks from what is under it. */
+.app-version {
+  position: fixed;
+  right: 8px;
+  bottom: 4px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  pointer-events: none;
+}

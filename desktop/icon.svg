@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect x="8" y="24" width="112" height="80" rx="18" fill="#f2a65a"/>
+  <rect x="30" y="34" width="68" height="48" rx="4" fill="#17181c"/>
+  <text x="64" y="70" font-family="Noto Sans CJK JP, Noto Sans JP, sans-serif" font-size="34" font-weight="700" fill="#ecebe6" text-anchor="middle">あ</text>
+  <circle cx="19" cy="64" r="5" fill="#17181c"/>
+  <circle cx="109" cy="58" r="5" fill="#17181c"/>
+  <circle cx="109" cy="72" r="5" fill="#17181c"/>
+</svg>
