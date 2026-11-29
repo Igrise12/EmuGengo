@@ -1,6 +1,8 @@
-# Project Brief — Local GBA Text Reader
+# Project Brief — EmuGengo
 
-> Working name: **TBD**. Do not use the "Emulingo" name, logo, art, copy, demo ROMs or code.
+> Name: **EmuGengo** (chosen 2026-11-29). Do not use the "Emulingo" name, logo, art, copy, demo ROMs or code.
+> Internal ids stay `gba-text-reader` (npm package, data folder `~/.config/gba-text-reader`, database,
+> backup format): renaming them would orphan the saved cards and Yomitan's dictionaries.
 > `../bundles/` is reference material only; nothing in it ships.
 > Updated 2026-11-28 (fourth update): **TypeScript + Electron desktop app**. Rust (Tauri) was
 > researched and set aside; its write-up is in [`later/rust-tauri/`](later/rust-tauri/).
@@ -23,6 +25,7 @@
 | First game: **Gyakuten Saiban (Japan) (Rev 1)**, already in `GBA/`; it uses kanji, hiragana and katakana | 2026-11-28 |
 | **Linux only** for now (Windows and macOS are out of scope until you ask) | 2026-11-28 |
 | Your Yomitan dictionary is **JMdict**; ours is JMdict too (English) | 2026-11-28 |
+| App name: **EmuGengo** | 2026-11-29 |
 
 ## One line
 

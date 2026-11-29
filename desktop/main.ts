@@ -142,7 +142,7 @@ function menu() {
         { label: 'Search', click: () => openYomitanPage('search.html') },
       ],
     },
-    { label: 'Help', submenu: [{ label: 'About and licences', click: () => void dialog.showMessageBox({ message: 'GBA Text Reader', detail: about() }) }] },
+    { label: 'Help', submenu: [{ label: 'About and licences', click: () => void dialog.showMessageBox({ message: 'EmuGengo', detail: about() }) }] },
   ]);
 }
 

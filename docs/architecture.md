@@ -1,4 +1,4 @@
-# Architecture — Local GBA Text Reader
+# Architecture — EmuGengo
 
 > Updated 2026-11-28 (fourth update): **TypeScript + Electron desktop app**, **Yomitan loaded
 > inside the window**. No LLM, no backend of our own. Evidence:

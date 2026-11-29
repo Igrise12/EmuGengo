@@ -2,7 +2,7 @@
   "name": "gba-text-reader",
   "version": "0.1.0",
   "private": true,
-  "description": "Local Japanese GBA text reader (working name)",
+  "description": "EmuGengo: a local Japanese GBA text reader",
   "type": "module",
   "main": "desktop/dist/main.js",
   "scripts": {

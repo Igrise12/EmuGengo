@@ -150,7 +150,7 @@ function DataSettings() {
     const text = await exportBackup(await openDb());
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = `gba-text-reader-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `emugengo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     setMsg({ text: 'Backup saved.' });

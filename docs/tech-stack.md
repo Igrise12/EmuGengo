@@ -1,4 +1,4 @@
-# Tech Stack — Local GBA Text Reader
+# Tech Stack — EmuGengo
 
 > Updated 2026-11-28 (fourth update): **TypeScript + Electron desktop app.** Rust (Tauri) was
 > researched and set aside; that snapshot is in [`later/rust-tauri/`](later/rust-tauri/). Versions

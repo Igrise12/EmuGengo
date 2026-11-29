@@ -1,4 +1,4 @@
-# Design — Local GBA Text Reader
+# Design — EmuGengo
 
 > Scope updated 2026-11-28: text panel with word and sentence interaction, flashcards, quiz.
 > Reference screenshots: [`reference/play-user-screenshot.png`](reference/play-user-screenshot.png)
