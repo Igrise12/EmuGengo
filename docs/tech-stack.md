@@ -17,7 +17,7 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | Lookup tool | **Yomitan** (unmodified Chrome build, pinned release) loaded as an extension | You already use it; works on the panel text |
 | Renderer | Vite 8 + React 19 | Plain web app inside the shell |
 | Emulator | mGBA WASM (`@thenick775/mgba-wasm`) | Accurate core, save states |
-| OCR | `tesseract.js` 7 + Japanese data, in a Web Worker | Offline once bundled |
+| OCR | `tesseract.js` 7 + Japanese data, plus manga-ocr and MeikiOCR on `onnxruntime-web`; switchable in game | Offline once set up; MeikiOCR reads the pixel font best |
 | Tokenizer | `kuromoji` | Words, readings, part of speech, conjugation |
 | Kana | `wanakana` | Katakana → hiragana / romaji |
 | Dictionary | **JMdict + KANJIDIC** (`jmdict-simplified` JSON), in IndexedDB | Glosses, word card, flashcards |
@@ -33,7 +33,7 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | Package | Version | Licence | Use |
 |---|---|---|---|
 | `electron` | 44.11.6 (npm tag `44-x-y`; the reference PR verified 44.7.0; latest is 45.5.0, untested with Yomitan) | MIT | Desktop shell |
-| `electron-builder` | 26.18.0 *(later, for packaging)* | MIT | AppImage build |
+| `electron-builder` | 26.18.0 | MIT | AppImage build (`npm run dist`) |
 | `vite` | 8.3.8 | MIT | Renderer dev server and build |
 | `@vitejs/plugin-react` | 6.3.0 | MIT | React refresh |
 | `react`, `react-dom` | 19.3.1 | MIT | UI |
@@ -41,6 +41,9 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | `@thenick775/mgba-wasm` | 2.6.0 | **MPL-2.0** | GBA emulator core |
 | `tesseract.js` | 7.0.0 | Apache-2.0 | OCR engine |
 | `@tesseract.js-data/jpn` | 1.0.0 | MIT (as listed on npm) | Japanese OCR data, bundled as an app resource |
+| `onnxruntime-web` | 1.31.0-dev.20260914-8d85527a0 | MIT | Runs the two ONNX OCR engines (WASM, in its own worker) |
+| manga-ocr model *(downloaded, not npm)* | `onnx-community/manga-ocr-base-ONNX` @ f902340, vocabulary from `kha-white/manga-ocr-base` | Apache-2.0 | OCR engine |
+| MeikiOCR models *(downloaded, not npm)* | `rtr46/meiki.text.detect.v0` @ a9cffa4, `rtr46/meiki.txt.recognition.v0` @ a28cf58 | **LGPL-3.0** (model cards; the code repo is Apache-2.0) | OCR engine |
 | `kuromoji` | 0.1.2 | Apache-2.0 | Tokenizer; dictionary files in `public/dict/` |
 | `wanakana` | 5.3.1 | MIT | Kana conversion |
 | `ts-fsrs` | 6.0.1 | MIT | Flashcard scheduling |
@@ -160,13 +163,13 @@ text you correct in the panel can help label glyphs. This is a judgment, not a m
 npm install
 npm run fetch:yomitan   # pinned Yomitan zip → <userData>/yomitan (checks SHA-256)
 npm run build:dict      # one time: pinned jmdict-simplified JSON → public/dict-data/
-npm run setup:ocr       # one time: Tesseract worker, core and jpn data → public/tesseract/ (build runs it too)
+npm run setup:ocr       # Tesseract files → public/tesseract/, OCR models (143 MB download, once) → public/ocr-models/ (build runs it too)
 npm run dev             # Vite dev server on the fixed port + Electron window
 npm run build           # renderer → dist/, shell → desktop/dist/
 npm start               # Electron serving dist/ on the fixed port
-npm run ocr:score       # OCR accuracy on test/frames
+npm run ocr:score       # OCR accuracy on test/frames: -- <game> <tesseract|manga-ocr|meiki>
 npm test                # Vitest
-npm run dist            # AppImage (electron-builder), later
+npm run dist            # AppImage (electron-builder) → release/
 ```
 Put your ROMs in `GBA/` (git-ignored; never shipped).
 

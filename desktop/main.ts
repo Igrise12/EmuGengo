@@ -2,15 +2,21 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, type Extension } from 'electron';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { listRoms, readRom, readSave, saveTestFrame, writeSave } from './files.ts';
 import { isolationHeaders, serve } from './serve.ts';
+
+// productName would move userData: keep the package-name folder fetch-yomitan.ts uses, so all builds share one profile.
+// An explicit --user-data-dir (tests on a scratch profile) still wins.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', join(app.getPath('appData'), 'gba-text-reader'));
 
 const PORT = 38417; // APP_PORT in app/src/contracts.ts
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const dev = process.argv.includes('--dev');
 const root = app.getAppPath();
-const gbaDir = process.env.GBA_DIR || join(root, 'GBA');
+// Inside an AppImage the app path is a read-only mount; APPIMAGE is the AppImage file, so GBA/ sits next to it.
+// isPackaged: a dev run started from another AppImage's terminal inherits that variable.
+const gbaDir = process.env.GBA_DIR || join(app.isPackaged && process.env.APPIMAGE ? dirname(process.env.APPIMAGE) : root, 'GBA');
 const savesDir = join(gbaDir, 'saves');
 const yomitanDir = join(app.getPath('userData'), 'yomitan');
 const headers = isolationHeaders(process.env.APP_COEP);
@@ -74,6 +80,7 @@ async function start() {
   win = new BrowserWindow({
     width: 1280,
     height: 800,
+    title: app.getName(),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload.cjs'),
       additionalArguments: dev ? ['--app-dev'] : [],
@@ -84,6 +91,7 @@ async function start() {
     if (!url.startsWith(ORIGIN + '/')) e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('page-title-updated', (e) => e.preventDefault()); // the window keeps the product name, not the page's <title>
   win.on('closed', () => (win = null));
   await win.loadURL(ORIGIN + '/');
 }
@@ -142,7 +150,7 @@ function menu() {
         { label: 'Search', click: () => openYomitanPage('search.html') },
       ],
     },
-    { label: 'Help', submenu: [{ label: 'About and licences', click: () => void dialog.showMessageBox({ message: 'EmuGengo', detail: about() }) }] },
+    { label: 'Help', submenu: [{ label: 'About and licences', click: () => void dialog.showMessageBox({ message: app.getName(), detail: about() }) }] },
   ]);
 }
 
@@ -153,6 +161,9 @@ Bundled or loaded software:
 • Yomitan ${yomitan?.version ?? '(not installed)'}: GPL-3.0 (loaded unmodified; its LICENSE is in the yomitan folder of the app's data directory)
 • mGBA (WebAssembly build @thenick775/mgba-wasm): MPL-2.0
 • Tesseract.js and Tesseract Japanese data: Apache-2.0
+• manga-ocr model by kha-white (ONNX conversion by onnx-community): Apache-2.0
+• MeikiOCR models by rtr46: LGPL-3.0
+• ONNX Runtime Web: MIT
 • kuromoji and the IPADIC dictionary: Apache-2.0 and the NAIST licence
 • ts-fsrs, WanaKana, React, Vite, Electron and Chromium: their own open-source licences
 

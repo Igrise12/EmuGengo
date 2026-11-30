@@ -1,5 +1,5 @@
 // Pure helpers for the Play screen: input masks, scaling, region maths, file names, presets.
-import type { Rect, Regions, Settings } from '../../contracts.ts';
+import type { Line, Rect, Regions, Settings } from '../../contracts.ts';
 
 export const W = 240;
 export const H = 160;
@@ -71,7 +71,22 @@ export function worthSaving(b: Uint8Array): boolean {
   return b.length > 0 && b.some((v) => v !== b[0]);
 }
 
-export type LevelPreset = Exclude<Settings['levelPreset'], 'custom'>;
+/**
+ * How a new read joins the history: 'keep' (the last line already says it), 'replace' the last line
+ * (keeping its id and time), or 'add' a new one. A line the user fixed is never replaced, and reading
+ * its box again does not add the unfixed text after it.
+ */
+export function mergeRead(prev: Pick<Line, 'text' | 'frameHash' | 'ocrText'> | undefined, text: string, frameHash: string): 'keep' | 'replace' | 'add' {
+  if (!prev) return 'add';
+  if (prev.text === text) return 'keep';
+  // Same box read again (Read text, or another OCR engine): the new read wins, unless the user fixed the line.
+  if (prev.frameHash === frameHash) return prev.ocrText ? 'keep' : 'replace';
+  if (prev.text.startsWith(text)) return 'keep';
+  // The game pauses mid-box at punctuation, so a box is sometimes read twice: first sentence, then the whole text.
+  return !prev.ocrText && text.startsWith(prev.text) ? 'replace' : 'add';
+}
+
+export type LevelPreset =Exclude<Settings['levelPreset'], 'custom'>;
 
 /** Which aids each preset turns on. "New words" scoping comes from `levelPreset` itself (Text tab). */
 export const LEVEL_PRESETS: Record<LevelPreset, { label: string; help: string; furigana: boolean; glossUnderWords: boolean }> = {

@@ -8,7 +8,7 @@ import type { OcrEngine } from '../contracts.ts';
  * never from a CDN.
  */
 export class TesseractEngine implements OcrEngine {
-  private worker: Promise<Tesseract.Worker>;
+  readonly worker: Promise<Tesseract.Worker>;
 
   constructor(options: Partial<Tesseract.WorkerOptions> = { workerPath: '/tesseract/worker.min.js', corePath: '/tesseract/', langPath: '/tesseract/' }) {
     // cacheMethod 'none': the data is already local; don't copy it into the app origin's IndexedDB.

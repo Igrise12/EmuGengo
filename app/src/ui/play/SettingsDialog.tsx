@@ -1,6 +1,6 @@
 // Settings dialog (design §8). Flashcards, Quiz and Data come from ui/study/StudySettings.
 import { useEffect, useState, type ReactNode } from 'react';
-import { defaultSettings, type EmuCore, type Line, type Regions, type RomMeta, type Settings } from '../../contracts.ts';
+import { defaultSettings, OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta, type Settings } from '../../contracts.ts';
 import { platform } from '../../platform/index.ts';
 import { useSettings } from '../shared.tsx';
 import { StudySettings } from '../study/StudySettings.tsx';
@@ -112,6 +112,16 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
               </button>
             )}
           </div>
+          <label className="play-field">
+            OCR engine (compare them with Test read)
+            <select value={s.ocrEngine} onChange={(e) => update({ ocrEngine: e.target.value as OcrEngineId })}>
+              {OCR_ENGINES.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           {readNow && <TestRead regions={rom.regions ?? null} rom={rom} emu={emu ?? null} readNow={readNow} />}
         </>
       );

@@ -1,5 +1,6 @@
 {
   "name": "gba-text-reader",
+  "productName": "EmuGengo Testing",
   "version": "0.1.0",
   "private": true,
   "description": "EmuGengo: a local Japanese GBA text reader",
@@ -12,6 +13,7 @@
     "dev": "tsc -p desktop && electron . --dev",
     "build": "node scripts/setup-ocr.ts && vite build --config app/vite.config.ts && tsc -p desktop",
     "start": "electron .",
+    "dist": "npm run build && electron-builder --linux AppImage",
     "ocr:score": "node scripts/ocr-score.ts",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p desktop",
     "test": "vitest run"
@@ -20,6 +22,7 @@
     "@tesseract.js-data/jpn": "1.0.0",
     "@thenick775/mgba-wasm": "2.6.0",
     "kuromoji": "0.1.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tesseract.js": "7.0.0",
@@ -33,9 +36,29 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "44.11.6",
+    "electron-builder": "26.18.0",
     "fake-indexeddb": "6.2.8",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.2"
+  },
+  "build": {
+    "appId": "app.emugengo.testing",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "desktop/dist/**",
+      "desktop/preload.cjs",
+      "desktop/yomitan-shim.cjs",
+      "package.json"
+    ],
+    "beforeBuild": "./desktop/before-build.cjs",
+    "linux": {
+      "target": "AppImage",
+      "icon": "desktop/icon.png",
+      "category": "Education"
+    }
   }
 }

@@ -7,12 +7,17 @@ import { decodePng } from '../app/src/capture/png.ts';
 import type { OcrEngine, Regions } from '../app/src/contracts.ts';
 import { cer, editStats } from '../app/src/ocr/cer.ts';
 import { readText } from '../app/src/ocr/read.ts';
+import { MangaOcrEngine } from '../app/src/ocr/manga.ts';
+import { MeikiEngine } from '../app/src/ocr/meiki.ts';
 import { TesseractEngine } from '../app/src/ocr/tesseract.ts';
 
 const root = join(import.meta.dirname, '..');
 const engines: Record<string, () => OcrEngine & { terminate(): Promise<void> }> = {
   // Node reads the language data straight from the npm package.
   tesseract: () => new TesseractEngine({ langPath: join(root, 'node_modules/@tesseract.js-data/jpn/4.0.0_best_int') }),
+  // The ONNX engines read their models from the folder scripts/setup-ocr.ts fills.
+  'manga-ocr': () => new MangaOcrEngine({ models: join(root, 'app/public/ocr-models') }),
+  meiki: () => new MeikiEngine({ models: join(root, 'app/public/ocr-models') }),
 };
 
 const [game = 'smoke', name = 'tesseract'] = process.argv.slice(2);

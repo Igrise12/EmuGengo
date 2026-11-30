@@ -108,14 +108,25 @@ crate as a sidecar (see `later/rust-tauri/`).
 ```ts
 interface OcrEngine { read(img: ImageData): Promise<{ lines: string[]; confidence?: number }>; }
 ```
-| Engine | Where | When |
-|---|---|---|
-| `TesseractEngine` | Renderer Web Worker, `jpn` data bundled as an app resource | M2 baseline |
-| `SidecarEngine` | A local child process spawned by the main process (manga-ocr or PaddleOCR in Python, or a Rust engine), called over stdin/stdout or a loopback port | Only if Tesseract misses the target |
-| `GlyphEngine` | Exact match of character cells against a per-game table | Upgrade for games you replay |
+Three engines, chosen while playing (**OCR** in the play bar, or Settings → Text boxes;
+`Settings.ocrEngine`). `engines.ts` creates each one on first use; switching does not restart the
+game or the watcher, and re-reads the current box. Smoke-frame scores (10 frames, 214 characters,
+2026-11-30; `npm run ocr:score -- smoke <engine>`):
 
-Bundle Tesseract's worker, core and language file so the app stays offline (check `tesseract.js` 7
-option names for the paths). The panel lets the user **edit a line's text**; edits are stored with
+| Engine | Where | Error rate | Per read |
+|---|---|---|---|
+| `TesseractEngine` | Its own Web Worker, `jpn` data in `public/tesseract/` | 8.4 % | ~50 ms |
+| `MangaOcrEngine` (manga-ocr, quantized ONNX) | ONNX Runtime Web's proxy worker; greedy decoding in `manga.ts` | 9.3 % | ~500 ms |
+| `MeikiEngine` (MeikiOCR: line detector + character recogniser, ONNX) | Same runtime (`ort.ts` holds the one shared setup) | 0.9 % | ~100 ms |
+| `GlyphEngine` *(not built)* | Exact match of character cells against a per-game table | | |
+
+All three get the black-on-white text mask (the raw colour crop scored worse for both ONNX engines).
+MeikiOCR's settings were tuned on these 10 frames of one game, so expect its real rate to be
+higher. manga-ocr invents text on empty boxes; its confidence (cube of the mean token
+probability) keeps those under `read.ts`'s threshold. Models are downloaded once by
+`npm run setup:ocr` into `public/ocr-models/` (pinned revision, SHA-256 checked, not committed).
+
+Every engine's files are served by the app itself, so the app stays offline. The panel lets the user **edit a line's text**; edits are stored with
 the frame hash so a glyph table can learn from them later.
 
 ### 3.4 Tokenizer and readings (`app/src/nlp/tokenize.ts`)

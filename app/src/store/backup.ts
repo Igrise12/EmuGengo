@@ -1,6 +1,6 @@
 // Backup (docs/architecture.md §3.10): every store except the dictionary as one JSON document.
 // Dates become {$date: iso} and Blobs {$blob: base64, type} so they survive the round trip.
-import { defaultSettings } from '../contracts.ts';
+import { defaultSettings, OCR_ENGINES } from '../contracts.ts';
 import { STORES, done, req } from './db.ts';
 
 const FORMAT = 'gba-text-reader-backup';
@@ -77,6 +77,7 @@ const sane = (s: Rec) => {
   const within = (v: unknown, min: number, max: number) => v === undefined || ((v as number) >= min && (v as number) <= max);
   const quiz = isObj(s.quiz) ? s.quiz : {};
   return (
+    (s.ocrEngine === undefined || OCR_ENGINES.some(([id]) => id === s.ocrEngine)) &&
     (s.autosaveSec === undefined || s.autosaveSec === 0 || within(s.autosaveSec, 5, 3600)) &&
     within(s.speed, 0.25, 16) &&
     within(s.targetRetention, 0.5, 0.99) &&

@@ -74,7 +74,17 @@ export interface Line {
   image?: Blob;
 }
 
+/** Tesseract, or one of the two ONNX engines: manga-ocr and MeikiOCR. */
+export type OcrEngineId = 'tesseract' | 'manga-ocr' | 'meiki';
+
+export const OCR_ENGINES: [OcrEngineId, string][] = [
+  ['tesseract', 'Tesseract'],
+  ['manga-ocr', 'manga-ocr'],
+  ['meiki', 'MeikiOCR'],
+];
+
 export interface OcrEngine {
+  /** `confidence` is 0–100; readText drops reads under its threshold. Unset counts as 100. */
   read(img: ImageData): Promise<{ lines: string[]; confidence?: number }>;
 }
 
@@ -219,6 +229,9 @@ export type QuizSource = 'mixed' | 'recent' | 'everything';
 
 export interface Settings {
   autoRead: boolean;
+  ocrEngine: OcrEngineId;
+  /** Off: the Text tab shows the line as plain text (no words, furigana, meanings or grammar). */
+  parsing: boolean;
   furigana: boolean;
   romaji: boolean;
   glossUnderWords: boolean;
@@ -261,6 +274,8 @@ export interface Settings {
 /** Key and pad defaults follow docs/design.md §3. */
 export const defaultSettings: Settings = {
   autoRead: true,
+  ocrEngine: 'tesseract',
+  parsing: true,
   furigana: true,
   romaji: false,
   glossUnderWords: true,

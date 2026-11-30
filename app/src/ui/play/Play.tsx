@@ -1,6 +1,6 @@
 // Play (design §2.3): game canvas, bottom bar, status chip, and the Text · Flashcards · Quiz panel.
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import type { RomMeta } from '../../contracts.ts';
+import { OCR_ENGINES, type OcrEngineId, type RomMeta } from '../../contracts.ts';
 import { createEmu, type Emu } from '../../emu/index.ts';
 import { platform } from '../../platform/index.ts';
 import { openDb } from '../../store/db.ts';
@@ -40,6 +40,7 @@ export type Dialog = { kind: 'menu' } | { kind: 'boxes' } | { kind: 'settings'; 
 const STATUS = {
   watching: 'Watching',
   off: 'Auto-read off',
+  loading: 'Loading OCR…',
   reading: 'Reading…',
   none: 'No Japanese text found',
   nobox: 'Box not set',
@@ -68,7 +69,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
     if (pauseOnRead) setReadPause(true);
     // Pop quiz (design §2.8): an open dialog pauses the game and takes the keyboard.
     if (quiz.popQuiz && ++newLines.current % quiz.popQuizEvery === 0) setDialog((d) => d ?? { kind: 'popquiz' });
-  });
+  }, (msg) => say(msg));
 
   const updateRom = (patch: Partial<RomMeta>) => {
     const next = { ...rom, ...patch };
@@ -185,6 +186,15 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
       say(`Could not save: ${(err as Error).message}`);
     }
   }
+
+  // A new engine re-reads the current box at once, so the difference shows. Not under a dialog:
+  // there Test read is the comparison, and a read already running would make it come back empty.
+  const engineWas = useRef(settings.ocrEngine);
+  useEffect(() => {
+    if (engineWas.current === settings.ocrEngine) return;
+    engineWas.current = settings.ocrEngine;
+    if (!dialog) void reader.readNow();
+  }, [settings.ocrEngine]);
 
   async function readText() {
     setReadPause(false);
@@ -360,6 +370,22 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
           <button className="play-btn" onClick={() => setDialog({ kind: 'menu' })}>
             Menu
           </button>
+          <label className="play-ocr">
+            OCR
+            <select
+              value={settings.ocrEngine}
+              onChange={(e) => {
+                update({ ocrEngine: e.target.value as OcrEngineId });
+                stage.current?.focus(); // like toGame: the game keys work again at once
+              }}
+            >
+              {OCR_ENGINES.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="play-spacer" />
           <span className="play-notice" role="status">
             {notice}

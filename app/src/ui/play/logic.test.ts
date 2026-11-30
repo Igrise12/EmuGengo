@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../../contracts.ts';
-import { clampRect, dragRect, fitScale, keyLabel, keyMask, padMask, saveName, toGba, worthSaving } from './logic.ts';
+import { clampRect, dragRect, fitScale, keyLabel, keyMask, mergeRead, padMask, saveName, toGba, worthSaving } from './logic.ts';
 
 const A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
 
@@ -99,4 +99,29 @@ describe('save files', () => {
 
 it('labels keys', () => {
   expect([keyLabel('KeyZ'), keyLabel('ArrowUp'), keyLabel('Digit1'), keyLabel(undefined)]).toEqual(['Z', '↑', '1', '—']);
+});
+
+describe('mergeRead', () => {
+  const prev = { text: 'こんにちは。', frameHash: 'h1' };
+  it('adds the first line and a different box', () => {
+    expect(mergeRead(undefined, 'あ', 'h1')).toBe('add');
+    expect(mergeRead(prev, 'さようなら', 'h2')).toBe('add');
+  });
+  it('keeps a read the last line already has', () => {
+    expect(mergeRead(prev, 'こんにちは。', 'h1')).toBe('keep');
+    expect(mergeRead(prev, 'こんにちは', 'h2')).toBe('keep');
+  });
+  it('replaces the last line when the same box is read again', () => {
+    expect(mergeRead(prev, 'こんにちわ。', 'h1')).toBe('replace');
+    expect(mergeRead(prev, 'こんにち', 'h1')).toBe('replace');
+  });
+  it('replaces a line that grew', () => {
+    expect(mergeRead(prev, 'こんにちは。元気？', 'h2')).toBe('replace');
+  });
+  it('never replaces a line the user fixed', () => {
+    const fixed = { ...prev, ocrText: 'こんにち1は。' };
+    expect(mergeRead(fixed, 'こんにちわ。', 'h1')).toBe('keep');
+    expect(mergeRead(fixed, 'こんにちは。元気？', 'h2')).toBe('add');
+    expect(mergeRead(fixed, 'こんにち', 'h1')).toBe('keep');
+  });
 });

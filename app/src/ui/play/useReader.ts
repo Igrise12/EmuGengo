@@ -1,23 +1,26 @@
 // The current game's line history, the shown line, and the reading status.
 import { useEffect, useRef, useState } from 'react';
 import { TextWatcher } from '../../capture/watcher.ts';
-import type { EmuCore, Line, Regions, RomMeta } from '../../contracts.ts';
+import { OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta } from '../../contracts.ts';
+import { getEngine } from '../../ocr/engines.ts';
 import { readText } from '../../ocr/read.ts';
-import { TesseractEngine } from '../../ocr/tesseract.ts';
 import { openDb } from '../../store/db.ts';
 import { deleteLine, HISTORY_PER_ROM, listLines, putLine } from '../../store/stores.ts';
 import { useSettings } from '../shared.tsx';
+import { mergeRead } from './logic.ts';
 
-// One OCR worker for the app's lifetime, started on the first read.
-let engine: TesseractEngine | undefined;
+// Engines that have started once; only their first use shows "Loading".
+const started = new Set<OcrEngineId>();
 
-export type ReaderStatus = 'watching' | 'off' | 'reading' | 'none' | 'nobox';
+export type ReaderStatus = 'watching' | 'off' | 'loading' | 'reading' | 'none' | 'nobox';
 
-/** `onLine` runs after each new line (Play uses it for "pause on read"). */
-export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Line) => void) {
+/** `onLine` runs after each new line (Play uses it for "pause on read"); `onError` gets a short message when OCR fails. */
+export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Line) => void, onError?: (msg: string) => void) {
   const { settings } = useSettings();
   const onLineRef = useRef(onLine);
   onLineRef.current = onLine;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   const [lines, setLines] = useState<Line[]>([]);
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<ReaderStatus>('watching');
@@ -41,6 +44,9 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
   linesRef.current = lines;
   const regionsRef = useRef(rom.regions);
   regionsRef.current = rom.regions;
+  // A ref, so switching engines does not recreate the watcher.
+  const engineRef = useRef(settings.ocrEngine);
+  engineRef.current = settings.ocrEngine;
   /** Set while Read text / Test read runs: its regions, and the line it produced. */
   const forced = useRef<{ regions: Regions; line: Line | null } | null>(null);
   const watcher = useRef<TextWatcher | null>(null);
@@ -54,31 +60,51 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
       regions,
       async (frame) => {
         const f = forced.current;
-        if (f) setStatus('reading');
-        const r = await readText(frame, regions(), (engine ??= new TesseractEngine()));
+        let id = engineRef.current;
+        let r: Awaited<ReturnType<typeof readText>>;
+        try {
+          // The engine may be switched while this read runs: read again, so the line comes from the engine now chosen.
+          do {
+            id = engineRef.current;
+            const first = !started.has(id);
+            if (first) setStatus('loading');
+            else if (f) setStatus('reading');
+            const engine = await getEngine(id);
+            started.add(id);
+            if (f) setStatus('reading');
+            else if (first) setStatus('watching');
+            r = await readText(frame, regions(), engine);
+          } while (id !== engineRef.current);
+        } catch (err) {
+          // Caught here so a failed read never escapes the watcher; the next read asks getEngine again.
+          setStatus('watching');
+          const name = OCR_ENGINES.find(([e]) => e === id)?.[1] ?? id;
+          // tesseract.js rejects with a string, a worker that fails to load with an Event.
+          const why = String((err as Error)?.message ?? err).replace(/\.$/, '');
+          return void onErrorRef.current?.(`${name} could not read the box: ${why}. If its model files are missing, run npm run setup:ocr.`);
+        }
         if (!r.found) return void (f && setStatus('none'));
         setStatus('watching');
         const prev = linesRef.current.at(-1);
-        if (prev?.text.startsWith(r.text)) return void (f && (f.line = prev));
+        const how = mergeRead(prev, r.text, r.frameHash);
+        if (how === 'keep') return void (f && (f.line = prev!));
         const at = Date.now();
-        // The game pauses mid-box at punctuation, so a box is sometimes read twice: first sentence,
-        // then the whole text. The second read replaces the first unless the user already fixed it.
-        const grows = prev && !prev.ocrText && r.text.startsWith(prev.text);
+        const replace = how === 'replace' && prev;
         const line: Line = {
-          id: grows ? prev.id : `${rom.id}/${at}`,
+          id: replace ? prev.id : `${rom.id}/${at}`,
           romId: rom.id,
-          at: grows ? prev.at : at,
+          at: replace ? prev.at : at,
           speaker: r.speaker,
           text: r.text,
           frameHash: r.frameHash,
           image: r.image,
         };
         if (f) f.line = line;
-        const next = [...linesRef.current.slice(0, grows ? -1 : undefined), line].slice(-HISTORY_PER_ROM);
+        const next = [...linesRef.current.slice(0, replace ? -1 : undefined), line].slice(-HISTORY_PER_ROM);
         linesRef.current = next;
         setLines(next);
         setIndex(next.length - 1);
-        if (!grows) onLineRef.current?.(line);
+        if (!replace) onLineRef.current?.(line);
         await store(line);
       },
     );

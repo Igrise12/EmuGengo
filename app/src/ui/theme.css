@@ -90,3 +90,23 @@ body {
 canvas.gba {
   image-rendering: pixelated;
 }
+
+/* Play bar: OCR engine choice and the "Loading OCR…" chip (play.css has the rest of the bar). */
+.play-ocr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+.play-ocr select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+}
+.play-chip[data-status='loading'] .play-dot {
+  background: var(--accent);
+}

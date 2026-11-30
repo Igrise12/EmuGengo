@@ -15,5 +15,11 @@ export default defineConfig({
   },
   // mgba.js finds mgba.wasm and its own pthread worker script via import.meta.url; pre-bundling would move it.
   optimizeDeps: { exclude: ['@thenick775/mgba-wasm'], include: ['tesseract.js'] },
-  build: { outDir: '../dist', emptyOutDir: true },
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    // ONNX Runtime starts its proxy worker (and that worker's threads) from its own module's URL; in a chunk of
+    // its own that module runs no app code, which would touch `document` inside the worker (MeikiOCR).
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'ort', test: /onnxruntime-web[\\/]dist[\\/]ort\.bundle\.min\.mjs/ }] } } },
+  },
 });

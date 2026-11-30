@@ -26,9 +26,10 @@ import { WordCard } from './WordCard.tsx';
 import './panel.css';
 
 const NO_VOICE = 'No Japanese voice is installed. Add one to speech-dispatcher, then try again.';
+const WORDS_OFF = 'Words are off: turn on Words to use this';
 
 export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete }: TextTabProps) {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const i = index >= 0 && index < lines.length ? index : lines.length - 1;
   const line = lines[i];
 
@@ -52,13 +53,13 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
   }, [line?.id]);
 
   useEffect(() => {
-    if (!line) return;
+    if (!line || !settings.parsing) return;
     let live = true;
     analyze(line.text, rom.names).then((result) => live && setAnalysis({ text: line.text, result }));
     return () => {
       live = false;
     };
-  }, [line?.text, rom.names]);
+  }, [line?.text, rom.names, settings.parsing]);
 
   // Follow new lines while the newest one is shown.
   const prevLen = useRef(lines.length);
@@ -102,7 +103,8 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
     if (settings.hoverTip) timer.current = window.setTimeout(() => setTip({ word, el }), delay);
   };
 
-  const result = analysis?.text === line?.text ? analysis?.result : undefined;
+  // Words off: no result, so the line is plain text and everything built on words is hidden.
+  const result = settings.parsing && analysis?.text === line?.text ? analysis?.result : undefined;
   const words = result ? groupWords(result.tokens) : [];
   const chips = pickChips(words, cards, added);
   const notes = result && settings.grammarBox ? grammarBox(result.grammar, settings.grammarLevelCutoff) : [];
@@ -127,6 +129,12 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
     await navigator.clipboard.writeText(text);
     setMessage(done);
   };
+  const toggleWords = () => {
+    hideTip();
+    setOpen(undefined);
+    if (edit?.kind === 'note') setEdit(undefined);
+    update({ parsing: !settings.parsing });
+  };
   const saveEdit = async () => {
     if (!line || !edit) return;
     const draft = edit.draft.trim();
@@ -144,6 +152,21 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
         <button type="button" onClick={() => line && play(line.text)} disabled={!line}>
           ▶ Play <kbd>{keyLabel(settings.keys.playVoice)}</kbd>
         </button>
+        <span className="panel-row">
+          {/* Only the switch: which words get help stays as the level preset says. */}
+          <button
+            type="button"
+            aria-pressed={settings.furigana}
+            disabled={!settings.parsing}
+            onClick={() => update({ furigana: !settings.furigana })}
+            title={settings.parsing ? 'Furigana over kanji' : WORDS_OFF}
+          >
+            Furigana
+          </button>
+          <button type="button" aria-pressed={settings.parsing} onClick={toggleWords} title="Split the line into words with readings, meanings and grammar. Off: plain text.">
+            Words
+          </button>
+        </span>
         <nav className="panel-pager" aria-label="Lines">
           <button type="button" onClick={keys.current.older} disabled={i <= 0} aria-label="Older line">
             ‹
@@ -160,7 +183,7 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
         </nav>
       </header>
 
-      <div className="panel-line" aria-live="polite" aria-busy={!!line && !result}>
+      <div className="panel-line" aria-live="polite" aria-busy={!!line && !result && settings.parsing}>
         {!line && <p className="panel-empty">No lines yet. Press {keyLabel(settings.keys.readText)} to read the text box.</p>}
         {line?.speaker && (
           <p className="panel-speaker" lang="ja">
@@ -226,11 +249,11 @@ export function TextTab({ rom, lines, index, onIndex, onLineChange, onLineDelete
           <button type="button" onClick={() => copy(line.text, 'Copied.')} title="Copy the line">
             ⧉ Copy
           </button>
-          <button type="button" disabled={!result} onClick={() => result && copy(copyText(result.tokens, true), 'Copied with furigana.')} title="Copy with furigana">
+          <button type="button" disabled={!result} onClick={() => result && copy(copyText(result.tokens, true), 'Copied with furigana.')} title={settings.parsing ? 'Copy with furigana' : WORDS_OFF}>
             ⧉ + furigana
           </button>
           <span className="panel-spacer" />
-          <button type="button" disabled={!result} onClick={() => setEdit({ kind: 'note', draft: '' })} aria-expanded={edit?.kind === 'note'} title="Save as a sentence card">
+          <button type="button" disabled={!result} onClick={() => setEdit({ kind: 'note', draft: '' })} aria-expanded={edit?.kind === 'note'} title={settings.parsing ? 'Save as a sentence card' : WORDS_OFF}>
             💾 Save
           </button>
           <button type="button" onClick={() => onLineDelete(line.id)} title="Delete this line from the history" aria-label="Delete line">
