@@ -4,6 +4,7 @@
 > researched and set aside; that snapshot is in [`later/rust-tauri/`](later/rust-tauri/). Versions
 > were checked on npm and GitHub on 2026-11-28; the lockfile pins exact versions. Evidence for the
 > Yomitan part is in [`yomitan-in-desktop-app.md`](yomitan-in-desktop-app.md).
+> Updated 2026-11-30: OCR engines measured (§6), AppImage packaging, candidates for the next update (§11).
 
 **This machine:** CachyOS on **Wayland**, RTX 4060, Node 26. No GPU is needed by the app. Electron
 downloads its own Chromium (about 100 MB). **Linux only for now.**
@@ -114,23 +115,32 @@ third-party PR.
 
 ## 6. OCR: expectation and escalation
 
-No engine was tested on GBA pixel fonts; published comparisons are indirect, so we measure our own
-frames (`scripts/ocr-score.ts`).
+Published comparisons are indirect, so we measure our own frames (`scripts/ocr-score.ts`).
+Measured 2026-11-30 on the 10 provisional smoke frames (214 characters, one game):
+
+| Engine | Characters wrong | Per read | Notes |
+|---|---|---|---|
+| Tesseract (`jpn`) | 8.4 % | ~50 ms | The default |
+| manga-ocr (quantized ONNX, 117 MB) | 9.3 % | ~500 ms | No better than Tesseract on this pixel font. Full precision (460 MB): 7.5 %, ~900 ms, not used |
+| **MeikiOCR** (two ONNX models, 33 MB) | **0.9 %** | ~100 ms | Trained on game text. Settings tuned on these same frames, so the real rate is unknown |
+
+All three run inside the renderer; the two ONNX engines share one `onnxruntime-web` in its own
+worker. No Python or sidecar process was needed.
+
+Preprocessing matters as much as the engine. Measured: crop at **1×** (upscaling made Tesseract
+worse), brightest-channel grey, three-level threshold, dark text on white, 10 px border. Both ONNX
+engines also read this black-on-white image better than the raw colour crop. MeikiOCR additionally
+needs its detector input letterboxed, not stretched, and each line box widened by 2 px.
+
+Still possible, not built:
 
 | Step | Engine | Cost |
 |---|---|---|
-| M2 | Tesseract in the renderer (weakest on small low-resolution text, zero setup). **Your first game uses kanji, so also test a sidecar (manga-ocr) on the same frames in M2** | none; the sidecar needs Python and a model download |
-| Upgrade a | **manga-ocr** (Python sidecar, spawned by the Electron main process) | Python, a model download |
-| Upgrade b | **PaddleOCR** (Python or Node sidecar; reported better than Tesseract on noisy low-resolution images) | same |
-| Upgrade c | A Rust OCR engine as a sidecar (see §4) | build and model work |
-| Upgrade d | **Per-game glyph table** (exact cell matching; learns from your text edits) | labeling work per game |
+| a | **Per-game glyph table** (exact cell matching; learns from your text edits) | labeling work per game |
+| b | **PaddleOCR**, or a Rust OCR engine as a sidecar (see §4) | a model download; build work |
 
-Preprocessing matters as much as the engine: crop, 4× nearest-neighbour upscale, threshold, dark
-text on white, border. Tune it on the test frames before changing engines.
-
-The first game draws every character from one fixed bitmap font and has many kanji, so the
-**per-game glyph table** (upgrade d) is the likely end state: exact once a glyph is labeled, and the
-text you correct in the panel can help label glyphs. This is a judgment, not a measurement; M2 decides.
+The first game draws every character from one fixed bitmap font, so a glyph table would be exact
+once labelled. Whether it is needed depends on MeikiOCR's rate on your own 20–30 frames.
 
 ## 7. Dictionary data (not an npm package)
 
@@ -188,3 +198,20 @@ Put your ROMs in `GBA/` (git-ignored; never shipped).
 | React Router, TanStack Query, Zustand, Tailwind | Two views and local state; not needed |
 | Speech-to-text, cloud TTS | Pronunciation check and cloud voices are parked |
 | Accounts, XP, Quest | Not needed |
+
+## 11. Next update: candidates (not chosen, not verified)
+
+For the planned pause control and UX revamp no new package is expected. For more consoles
+(`architecture.md` §9.2), these were found by search on 2026-11-30; **none has been run here**:
+
+| Candidate | What it is | To check before choosing |
+|---|---|---|
+| libretro cores built for the browser (the RetroArch family) | One common interface for frames, input, saves and save states across consoles | Speed in Electron; loading under COOP/COEP; reading the frame back; each core's licence |
+| Nostalgist.js | A loader for those cores | It fetches cores from a CDN by default; they must be bundled and served locally |
+| EmulatorJS | A loader with its own core builds; its docs list melonDS for NDS, and PSP (PPSSPP) since 4.2.0 | Same CDN default; its PSP core is described as demanding; which PS1 core it offers was not confirmed |
+| melonDS / DeSmuME browser builds | NDS only | Whether a maintained package exists; licence (GPL) |
+| A native emulator beside the app, with its window captured | Fallback for PSP if the browser build is too slow | Breaks "everything in the renderer"; a separate decision |
+
+Per console: **NDS** two 256×192 screens and touch; **PS1** disc images of hundreds of MB and,
+for many games, a BIOS file from your own console; **PSP** 480×272 and the heaviest 3D load.
+No BIOS and no games are shipped.

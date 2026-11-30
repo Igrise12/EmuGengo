@@ -8,6 +8,9 @@
 > researched and set aside; its write-up is in [`later/rust-tauri/`](later/rust-tauri/).
 > Evidence: [`reference-analysis.md`](reference-analysis.md), [`yomitan-in-desktop-app.md`](yomitan-in-desktop-app.md).
 > The larger LLM-era plan is parked in [`later/`](later/README.md).
+> Updated 2026-11-30: three OCR engines, in-game Furigana and Words switches and the
+> **EmuGengo Testing** AppImage are on branch `testing`. What comes next is in
+> [Next update (planned)](#next-update-planned).
 
 ## Decisions so far
 
@@ -26,6 +29,9 @@
 | **Linux only** for now (Windows and macOS are out of scope until you ask) | 2026-11-28 |
 | Your Yomitan dictionary is **JMdict**; ours is JMdict too (English) | 2026-11-28 |
 | App name: **EmuGengo** | 2026-11-29 |
+| Three OCR engines, switchable while playing: Tesseract, manga-ocr and **MeikiOCR** (the best on the first game). They run inside the app; no Python sidecar | 2026-11-30 |
+| Test builds are an **AppImage** called **EmuGengo Testing** that shares the main app's data | 2026-11-30 |
+| Next update: a **pause control**, **NDS / PS1 / PSP**, and a **UX revamp** | 2026-11-30 |
 
 ## One line
 
@@ -39,9 +45,12 @@ yourself. **Yomitan** works on the panel text from inside the app. No AI model, 
 1. **Desktop shell + Play**: an Electron app that runs a GBA emulator, lists the ROMs in the `GBA/`
    folder, keeps saves as files, and supports keyboard and gamepad.
 2. **Grab text**: you mark the dialogue box (and optionally the speaker-name box) once per game; the
-   app reads it when the text finishes drawing, or when you press **Space**.
+   app reads it when the text finishes drawing, or when you press **Space**. Three OCR engines can
+   be switched while playing (**OCR** in the play bar).
 3. **Text panel** beside the game (right by default, can be moved left): each line appears as words
-   with furigana over the kanji, and a short dictionary meaning under each word.
+   with furigana over the kanji, and a short dictionary meaning under each word. **Furigana** and
+   **Words** switches in the panel header turn the furigana, or the whole word breakdown, off and
+   on while playing (Words off = the plain line, which Yomitan can still scan).
 4. **Words**: hover for a grammar hint; click for a word card with **Meaning**, **Grammar** and
    **Characters** (kanji) tabs; mark a word **Learning / Known / Ignored**; add it to flashcards
    with one click.
@@ -54,6 +63,8 @@ yourself. **Yomitan** works on the panel text from inside the app. No AI model, 
 8. **Quiz**: vocab, expression and listening questions, with choosable direction, difficulty and
    source, built from your own words.
 9. **Backup**: export and import everything as one JSON file.
+10. **Packaged app**: `npm run dist` builds one AppImage. It uses the same data as the unpackaged
+    app and keeps `GBA/` next to its own file.
 
 Japanese only. The interface and explanations are English.
 
@@ -115,6 +126,9 @@ What that means for the plan:
 
 ## Milestones
 
+Status 2026-11-30: M0–M5 are built. Still open from M2: the 20–30 labelled frames from your own
+play (all OCR numbers so far come from 10 provisional smoke frames).
+
 | Milestone | Delivers | Done when |
 |---|---|---|
 | **M0 Shell** | Electron window, local fixed-address server, Yomitan loaded with its shim, `GBA/` folder listing | Shift+hover on a word in a test page opens Yomitan's popup, and a dictionary imported in Yomitan survives a restart |
@@ -123,15 +137,67 @@ What that means for the plan:
 | **M3 Words** | kuromoji, furigana, JMdict + KANJIDIC, hover tip, word card, Learning/Known/Ignored, add-to-flashcards, sentence tools | Every content word has a meaning; a word becomes a card in ≤ 2 clicks |
 | **M4 Flashcards** | FSRS review screen, daily limit, sort/filter, notes, suspend, backup | A reviewed card comes back on the date FSRS gives; data survives restart |
 | **M5 Quiz** | Generator, three question types, direction/difficulty/source, optional pop quiz while playing | A 10-question quiz built from your own cards, with sensible wrong answers |
-| **Any time: OCR upgrade** | A Python or Rust OCR sidecar, or a per-game glyph table | Only if M2's baseline misses the target |
+| **Done 2026-11-30: OCR engines** | manga-ocr and MeikiOCR inside the app (ONNX, no sidecar), switchable in game; Furigana and Words switches; AppImage build | Measured on the smoke frames: Tesseract 8.4 %, manga-ocr 9.3 %, MeikiOCR 0.9 % characters wrong |
+| **Any time: glyph table** | Per-game exact character matching | Only if MeikiOCR misses the target on your own frames |
+| **Next: Pause** | A pause/resume control (see below) | The game stops and resumes from a button, a key and a pad button |
+| **Next: More consoles** | NDS, then PS1, then PSP (see below) | A game of each console boots, saves, and its text is read into the panel |
+| **Next: UX revamp** | Scope to be set with you (see below) | You decide |
 | **Later: sentence links** | Opt-in "Open in Google Translate / DeepL" buttons | You decide when |
+
+## Next update (planned)
+
+Nothing in this section is built. Code-level notes are in [`architecture.md`](architecture.md) §9,
+screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack.md`](tech-stack.md) §11.
+
+### 1. Pause the game
+
+- **Today:** the game stops only while a dialog or the menu is open, during a pop quiz, or after a
+  read when *Pause on read* is on. There is no pause control of its own.
+- **Plan:** a **Pause / Resume** button in the play bar, a key and a gamepad button (both
+  rebindable), and a clear "Paused" mark over the game. Reading the text box must still work while
+  paused, so you can stop on a line and study it.
+- **To decide:** the default key and pad button; whether the game pauses by itself when the window
+  loses focus.
+
+### 2. More consoles: NDS, PS1, PSP
+
+- **Why it fits:** everything after the game picture (OCR, words, dictionary, cards, quiz) does not
+  care which console drew it. Only the emulator, the screen size, the buttons and the file handling
+  are GBA-specific today.
+- **Order:** **NDS first** (pixel fonts and small files like GBA; new work is two screens and
+  touch), **PS1 second** (disc images of hundreds of MB, more buttons and analog sticks, often a
+  BIOS file), **PSP last** (the heaviest; its browser build may be too slow, and the fallback is a
+  separate native emulator whose window we capture, a much bigger change).
+- **Approach to test first:** one adapter for *libretro* cores built for the browser, so each new
+  console is a core file, not a new integration. **Not verified:** speed in Electron, and whether
+  the cores work under the cross-origin headers the app needs.
+- **To decide:** the folder layout (keep `GBA/` and add one folder per console, or one `Games/`
+  folder; existing saves must keep working); how the two NDS screens sit beside the panel and
+  which screen holds the text boxes; whether you have BIOS files for PS1.
+- **Constraints:** no BIOS and no games are shipped; cores are bundled with the app, never
+  downloaded while it runs; each core's licence must be checked before it is bundled (the
+  well-known NDS, PS1 and PSP cores are GPL; today's mGBA is MPL-2.0).
+
+### 3. UX revamp
+
+- **Scope: not set yet.** "Revamp" can mean a new layout, a new look, or fixing rough spots; say
+  which before work starts.
+- **Rough spots seen on 2026-11-30** (inputs, not a plan): the play bar wraps onto a second row at
+  the default window size; the Text tab header wraps too; notices vanish after 3 seconds, too fast
+  for an error message, and can be hidden behind an open dialog; the first start of a game opens
+  "Mark the text boxes" before you have seen the game; comparing OCR engines adds duplicate lines
+  unless the ▼ arrow is marked as an ignore area; buttons use emoji as icons.
+- The pause control and the multi-console library (a console label per game, a second screen for
+  NDS) both change the Play and Library screens, so design them together with the revamp.
 
 ## Success criteria
 
 - Works offline once installed. The app itself makes no outgoing requests.
 - Yomitan popup works on panel text, and its dictionaries persist across restarts (measured in M0).
 - Japanese text read with **≥ 90 % character accuracy** on your own test frames. The baseline is
-  unknown until M2; do not treat 90 % as achieved.
+  unknown until M2; do not treat 90 % as achieved. Measured 2026-11-30 on the 10 smoke frames
+  only: Tesseract 91.6 %, manga-ocr 90.7 %, MeikiOCR 99.1 % (its settings were tuned on those same
+  frames). Your own frames are still to measure.
 - A dictionary meaning found for **≥ 90 % of nouns, verbs and adjectives** in the test lines
   (measured in M3).
 - Our hover tip and word card appear within 100 ms (target, unmeasured).
@@ -148,16 +214,20 @@ What that means for the plan:
     carries GPL obligations (see `yomitan-in-desktop-app.md`). Not legal advice.
   - JMdict and KANJIDIC are © EDRDG, licensed **CC BY-SA 4.0** (confirm against the release's
     licence file). The app must show attribution.
+  - OCR models: manga-ocr is Apache-2.0. **MeikiOCR's model weights are LGPL-3.0** per their model
+    cards (its code is Apache-2.0, and its README calls the models "permissive"). The models are
+    downloaded by `npm run setup:ocr`, not committed; the AppImage contains them.
 - **Language:** Japanese only.
 - **Dictionary quality:** kuromoji's IPADIC is old; character names and game slang are not in
   JMdict, so they show as "name" or "not found".
-- **Size:** Electron adds roughly 100 MB.
+- **Size:** Electron adds roughly 100 MB; the OCR models add 143 MB. The AppImage is 270 MB.
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
 | **OCR misreads small pixel fonts, and your first game mixes kanji, hiragana and katakana** (the main risk; kanji are the hardest case for Tesseract) | Crop, 4× sharp upscale, black-and-white; test Tesseract and a sidecar (manga-ocr) on the same frames **early in M2**; expect to end with a per-game glyph table because the game uses one fixed font. Line text is editable and corrections can feed the glyph table |
+| MeikiOCR's 0.9 % error rate was tuned on 10 frames of one game, so the real rate is unknown | Collect the 20–30 frame set and run `npm run ocr:score` on it; a glyph table is the fallback |
 | Character names and legal terms are not in JMdict (the first game is a courtroom adventure full of names) | A per-game names list merges name tokens before lookup; unknown names show as "name" |
 | **Yomitan in Electron breaks** (needs a shim and a fixed address; an update could break it) | Pin Electron 44.x and a tested Yomitan release; build M0 first; our own word card works without it |
 | **Cross-origin headers vs Yomitan's popup** (if the emulator needs them) | Untested anywhere I found; test in M0 before building more |
@@ -176,3 +246,7 @@ Answered 2026-11-28: first game (Gyakuten Saiban, in `GBA/`), Linux only, JMdict
    name tag, choices, a menu) and type the correct text for each. Everything in M2 is measured on them.
 2. **Characters' names.** Do you want the names list prefilled from the game's main cast, or built as
    you play? (It is a per-game list you can edit.)
+3. **Pause.** Which key and pad button, and should the game pause when the window loses focus?
+4. **Consoles.** Which game do you want to play first on NDS, PS1 and PSP (they become the test
+   games)? Do you have a PS1 BIOS file? One games folder, or one per console?
+5. **UX revamp.** What bothers you most today, and is it the layout, the look, or both?

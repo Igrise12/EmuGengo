@@ -6,6 +6,7 @@
 > [`yomitan-in-desktop-app.md`](yomitan-in-desktop-app.md). Packages: [`tech-stack.md`](tech-stack.md).
 > The Rust/Tauri architecture is kept in [`later/rust-tauri/`](later/rust-tauri/); the earlier
 > LLM-era architecture is in [`later/architecture.md`](later/architecture.md).
+> Updated 2026-11-30: three OCR engines (§3.3), packaging (§0), and the planned next update (§9).
 
 **A desktop app.** An Electron shell hosts a web renderer (React). The emulator, OCR, tokenizer,
 dictionary, flashcards and quiz all run in the renderer, in TypeScript. The shell adds the `GBA/`
@@ -16,11 +17,12 @@ backend of our own and no network use.
 
 | Piece | Job |
 |---|---|
-| `main.ts` | Single-instance lock; window; menu (Yomitan → Settings / Search, Open GBA folder); loads Yomitan; IPC handlers for ROMs and saves |
+| `main.ts` | Single-instance lock; window; menu (Yomitan → Settings / Search, Open GBA folder); loads Yomitan; IPC handlers for ROMs and saves. Pins `userData` to `~/.config/gba-text-reader` so every build shares one profile (an explicit `--user-data-dir` still wins, for tests). GBA folder: `GBA_DIR` if set, else next to the AppImage file when packaged, else the project's `GBA/` |
 | `serve.ts` | Static server (Node `http`) on a **fixed port** on `127.0.0.1`, serving the renderer. Yomitan's content scripts only match `http(s)://` and `file://`, and a fixed origin keeps IndexedDB between runs. Sends COOP/COEP only if the emulator needs them (untested against Yomitan's popup; see the Yomitan doc) |
 | `yomitan-shim.cjs` | Preload that adds the missing `chrome.permissions` (frames and service workers) |
 | `preload.cjs` | `contextBridge` exposing a small `window.platform` to the renderer: `listRoms()`, `readRom(name)`, `readSave(name)`, `writeSave(name, bytes)`, `openGbaFolder()`, and in dev builds `saveTestFrame(game, png, text)` (writes to `test/frames/`) |
 | `scripts/fetch-yomitan.ts` | Pinned Yomitan release → `<userData>/yomitan` (SHA-256 checked, licence kept, not committed) |
+| `package.json` `build` + `before-build.cjs` | `npm run dist` → one AppImage in `release/` (electron-builder). The app name comes from `productName`; `desktopName` is the window's desktop id. `before-build.cjs` stops electron-builder from copying `node_modules`: the renderer is already bundled and the shell needs only Electron |
 
 The renderer talks to the shell **only** through `window.platform` (`app/src/platform/`), so it can
 still run in an ordinary browser during development (file picker + IndexedDB fallback). The two
@@ -49,7 +51,7 @@ GBA/*.gba ─▶ mGBA WASM ─▶ <canvas 240×160>
                        ┌──────▼───────┐  settled and new?
                        │ TextWatcher  │───────────────┐
                        └──────────────┘               ▼
-                                          preprocess ─▶ OcrEngine (tesseract.js worker)
+                                          preprocess ─▶ OcrEngine (Tesseract · manga-ocr · MeikiOCR)
                                                         ▼ lines
                           kuromoji tokens ─▶ dictionary lookup (JMdict) ─▶ grammar rules
                                                         ▼
@@ -267,10 +269,14 @@ app/                       Vite + React + TypeScript (the renderer)
   public/dict/             kuromoji dictionary files
   public/dict-data/        built JMdict/KANJIDIC index files + licence notice
   public/tesseract/        worker, core, jpn data (bundled)
+  public/ocr-models/       manga-ocr and MeikiOCR models (downloaded by setup:ocr, not committed)
+  dev/                     manual test pages (capture, panel, study, ocr-manga, ocr-meiki)
 scripts/build-dict.ts      jmdict-simplified JSON → compact index files
+scripts/setup-ocr.ts       Tesseract files + pinned OCR models → app/public/
 scripts/ocr-score.ts       run an OCR engine over test/frames, print character error rate
 test/frames/<game>/        NN.png (240×160 frame) + NN.txt (correct text) + region.json
 GBA/                       your ROMs and saves (git-ignored, never shipped)
+release/                   AppImage build output (git-ignored)
 docs/  bundles/
 ```
 
@@ -278,7 +284,7 @@ docs/  bundles/
 
 - **OCR score** (`scripts/ocr-score.ts`): per frame, crop with `region.json`, preprocess, run the
   engine, compare with `NN.txt`; print character error rate per frame and overall. Run it for
-  Tesseract and for a sidecar engine on the same frames.
+  each engine on the same frames (`npm run ocr:score -- <game> <tesseract|manga-ocr|meiki>`).
 - **Dictionary coverage:** run the test lines through tokenize + lookup and print the share of
   nouns/verbs/adjectives that got a meaning (target ≥ 90 %).
 - **Unit (Vitest):** preprocessing, settle logic with a fake clock, furigana alignment (食べた,
@@ -301,3 +307,46 @@ analytics, no accounts.
 No. The Electron main process is small (files, window, extension loading). A sidecar OCR process, if
 ever needed, is a local child process. Only the parked LLM features or cross-device sync would need
 anything more.
+
+## 9. Planned: next update (not built)
+
+What and why is in [`project_brief.md`](project_brief.md) → *Next update*. This section lists the
+code the three features touch.
+
+### 9.1 Pause
+
+`Play.tsx` already folds every pause reason into one value (`halted` = a dialog is open, or
+pause-on-read) and calls `emu.pause()` / `emu.resume()` from it. A manual pause is one more reason:
+a `paused` state, a play-bar button, and `pause` entries in `Settings.keys` and `Settings.pad`
+(`getSettings` merges new defaults into stored settings, so no migration). The TextWatcher keeps
+running on the frozen frame, and **Read text** must keep working while paused.
+
+### 9.2 More consoles
+
+Everything from the frame onward (`capture/`, `ocr/`, `nlp/`, `dict/`, `study/`) is
+console-independent. The GBA-specific places:
+
+| Place | Assumes | Needs |
+|---|---|---|
+| `EmuCore` (`contracts.ts`), `emu/index.ts` | 240×160 frame; a 10-bit key mask in GBA order; mGBA's own API | The core reports its screen size(s) and button set; one implementation per core family |
+| `ui/play/logic.ts` (`W`, `H`, `GBA_BUTTONS`, `REGION_PRESETS`, `saveName`), `Play.tsx` (canvas 240×160) | One fixed screen, ten buttons, `.gba` → `.sav` names | Sizes and buttons from the running core; analog sticks (PS1, PSP); touch and two screens (NDS) |
+| `Rect` / `Regions` (`contracts.ts`), `BoxesDialog.tsx`, `backup.ts` (rect ≤ 240) | Boxes in 240×160 space, one screen | Boxes in the console's own pixel space; for NDS, which screen a box is on |
+| `emu/rom.ts`, `RomMeta` | The GBA header gives the title; the id is the file's SHA-1 | A `system` field; a title source per console; no full-file hash for disc images of hundreds of MB |
+| `desktop/files.ts`, `platform/index.ts`, `Library.tsx` | Only `*.gba` in `GBA/`; whole ROM read into memory over IPC | Per-console extensions and folders; disc images streamed, not copied through IPC; an optional BIOS folder |
+| `test/frames/`, `preprocess.ts` | 240×160 frames, tuned on one pixel font | Frames per console; PS1 and PSP text is larger and smoother, so re-measure the preprocessing and the engines |
+
+Open technical points, to settle with a small test before any design:
+- **Cores.** Candidate: libretro cores built for the browser behind one adapter (see
+  `tech-stack.md` §11). mGBA can stay on its current package or move to the same adapter.
+- **Cross-origin isolation.** The page is isolated (COOP/COEP) for mGBA's threads; each new core
+  must load and run under the same headers, with all its files served from the app's own origin.
+- **Reading pixels back.** mGBA needed a `preserveDrawingBuffer` WebGL context so `frame()` can
+  read the last frame at any time; each core needs the same check.
+- **Speed.** PSP is the doubt. The fallback (a native emulator next to the app, with its window
+  captured) breaks the "everything in the renderer" shape and is a separate decision.
+
+### 9.3 UX revamp
+
+Scope not set. Whatever it becomes, `contracts.ts` (Settings) and `ui/shared.tsx` stay the shared
+contract, and the panel text must stay real selectable text, not inside buttons, or Yomitan stops
+scanning it.

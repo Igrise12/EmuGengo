@@ -7,6 +7,7 @@
 > Feature behaviour follows the reference; the **visual identity is our own**.
 > The earlier design (translation panel, companions, second screen) is in
 > [`later/design.md`](later/design.md).
+> Updated 2026-11-30: OCR picker and Furigana / Words switches (§2.3); planned next update (§9).
 
 ## 1. Principles
 
@@ -66,11 +67,16 @@ Panel on the **right** by default, switchable to the left (Settings → Panel). 
 Narrow screens: game on top, panel below. The controls hint row can be hidden.
 
 **Bottom bar:** **Save** (Ctrl+S), **Read text** (Space; a big button like the reference's
-Translate), mute, **Menu**. Status chip: `Watching` · `Reading…` · `No Japanese text found` ·
-`Box not set`.
+Translate), mute, **Menu**, and an **OCR** picker (Tesseract · manga-ocr · MeikiOCR). Picking an
+engine does not interrupt the game: the current box is read again at once, and the new read
+replaces the last line. Status chip: `Watching` · `Loading OCR…` · `Reading…` ·
+`No Japanese text found` · `Box not set`.
 
 **Panel header:** **Play (V)** reads the current line aloud; pager `‹ 1/12 ›` with **B** (older)
-and **N** (newer); the latest line is shown by default.
+and **N** (newer); the latest line is shown by default. Two switches (added 2026-11-30, not in
+the sketch above): **Furigana** shows or hides the readings without changing the level preset;
+**Words** turns the word breakdown off, leaving the plain line (no words, furigana, meanings,
+grammar box or word chips), and the tools that need words are disabled until it is on again.
 
 ### 2.4 A line row (the sentence)
 - Optional speaker name row (from the speaker box).
@@ -218,7 +224,7 @@ Short and plain. Errors say what happened and what to do:
 
 | Section | Contents |
 |---|---|
-| Text boxes | Redraw dialogue/speaker boxes, ignore area, presets, **Test read**, **Save test frame** (dev), auto-read on/off |
+| Text boxes | Redraw dialogue/speaker boxes, ignore area, presets, **OCR engine**, **Test read**, **Save test frame** (dev), auto-read on/off |
 | Reading | Furigana, romaji, meanings under words, grammar box, level preset |
 | Words | Hover tip on/off and delay, status defaults, per-game names list, Yomitan on/off, open Yomitan settings |
 | Sentences | Voice. (Google Translate / DeepL link-outs: later) |
@@ -229,3 +235,40 @@ Short and plain. Errors say what happened and what to do:
 | Game | Autosave interval, speed, pause on read (off by default) |
 | Theme | Light / dark / system |
 | Data | Export / import backup (JSON), clear history, dictionary status and attribution |
+
+## 9. Planned: next update (not built)
+
+See [`project_brief.md`](project_brief.md) → *Next update* for scope and open questions.
+
+### 9.1 Pause
+
+- A **Pause / Resume** button in the bottom bar, a key and a pad button (rebindable, listed in
+  Settings → Controls and in the hint row).
+- While paused: a visible "Paused" mark over the game, the same way pause-on-read shows
+  "Paused. Press any game key to go on." today. **Read text** and the whole panel keep working.
+- To decide: whether a game key resumes (as pause-on-read does) or only the pause control does;
+  whether losing window focus pauses.
+
+### 9.2 More consoles
+
+- **Library:** each game shows its console; games of every console in one list.
+- **Play:** the game area follows the console's screen (GBA 240×160, NDS two 256×192 screens,
+  PS1 and PSP larger and not always one fixed size). NDS needs a layout for two screens next to
+  the panel, and pointer input on the touch screen.
+- **Mark the text boxes:** drawn on the console's own screen; for NDS, on either screen.
+- **Controls:** per-console button sets and hint rows; analog sticks for PS1 and PSP.
+
+### 9.3 UX revamp
+
+Scope not set. Rough spots noted on 2026-11-30, as inputs:
+
+- The bottom bar wraps onto a second row at the default window size, and the panel header does
+  too since the Furigana and Words switches were added.
+- Notices disappear after 3 seconds (too fast for an error message) and can sit behind a dialog.
+- A game's first start opens "Mark the text boxes" before the game has been seen.
+- Reading one box with several engines adds duplicate lines unless the ▼ arrow is marked as an
+  ignore area; the app does not say so.
+- Buttons use emoji as icons (🔊 ✎ ⧉ 💾 🗑).
+
+The principles in §1 still hold: the game is the lesson, Japanese stays plain selectable text, and
+the visual identity is our own, not the reference's.

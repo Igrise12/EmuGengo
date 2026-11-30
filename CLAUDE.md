@@ -6,6 +6,9 @@ EmuGengo: a local, offline Japanese GBA text reader. Electron desktop app (Linux
 mGBA emulator, OCR of the game's text boxes, a text panel with dictionary help, FSRS flashcards and a
 quiz, plus Yomitan loaded inside the window. No LLM, no backend, no network requests, no Anki export.
 
+Branch `testing` holds the newest work and builds as "EmuGengo Testing" (`productName` in `package.json`);
+`main` is the last stable state. Decisions, status and open questions: [docs/project_brief.md](docs/project_brief.md).
+
 ## Commands
 
 ```sh
@@ -30,7 +33,7 @@ Node 26 runs the `.ts` scripts directly (type stripping): imports use `.ts` exte
 Full design: [docs/architecture.md](docs/architecture.md) (components, stores, flows),
 [docs/design.md](docs/design.md) (UI), [docs/tech-stack.md](docs/tech-stack.md) (pinned versions and why),
 [docs/yomitan-in-desktop-app.md](docs/yomitan-in-desktop-app.md). `docs/later/` is parked, older plans
-(LLM era, Rust/Tauri): not current.
+(LLM era, Rust/Tauri): not current. When behaviour changes, update the matching doc in the same change.
 
 - **`desktop/`** — Electron main process. `serve.ts` serves the renderer on the **fixed origin
   `http://127.0.0.1:38417`** (`APP_PORT`); IndexedDB and Yomitan data are tied to that origin, so never
@@ -52,8 +55,8 @@ Full design: [docs/architecture.md](docs/architecture.md) (components, stores, f
   distractors. Quiz answers update counters only, not FSRS state (deliberate).
 - **Storage:** ROMs and saves are real files in `GBA/` and `GBA/saves/` (git-ignored, never commit);
   everything else is IndexedDB (`store/`). Backup = JSON export of every store except `dict`.
-- **`app/dev/*.html`** — manual test pages (capture, panel, study) served by the dev server; not part
-  of the app.
+- **`app/dev/*.html`** — manual test pages (capture, panel, study, ocr-manga, ocr-meiki) served by the
+  dev server; not part of the app.
 - **`bundles/`** — the reference site's client code, for study only; git-ignored, never copy from it
   into the app. UI wording and visual identity are our own.
 
@@ -65,7 +68,30 @@ Full design: [docs/architecture.md](docs/architecture.md) (components, stores, f
   the AppImage) is pinned to it in `desktop/main.ts`. A scratch `--user-data-dir` still wins, but gets a
   different extension id with no dictionary.
 - The AppImage keeps `GBA/` next to its own file (`GBA_DIR` still overrides).
-- Drive with `npx electron . --remote-debugging-port=9333` (after `npm run build`) and CDP. Afterwards
-  clear only the app origin (`Storage.clearDataForOrigin` for `http://127.0.0.1:38417`). Close via
-  `window.close()` / `Browser.close`, not `pkill -f electron` (it matches the calling shell).
-- The app holds a single-instance lock on a fixed port; parallel runs need separate Vite ports.
+- Drive with `npx electron . --user-data-dir=<scratch> --remote-debugging-port=9333` (after
+  `npm run build`) and CDP. The real profile holds the user's cards: never clear its storage, and do not
+  read text or change settings in it during a test. Close via `window.close()` / `Browser.close`, not
+  `pkill -f electron` (it matches the calling shell).
+- The app holds a single-instance lock and the fixed port, and the user often has it open: check
+  `ss -ltnp | grep 38417` first. If it is busy, do not kill it; test in browser mode on another port
+  (`npx vite --config app/vite.config.ts --port 38424 --strictPort`, open that URL with Electron on a
+  scratch profile, load the ROM through the library's file input). `npm run build` empties `dist/` under
+  a running `npm start`, so tell the user to restart it. Parallel runs need separate Vite ports.
+- The user's launcher (`~/.local/share/applications/emugengo-testing.desktop`) starts
+  `EmuGengo Testing.AppImage` in the repo root; after `npm run dist`, copy `release/*.AppImage` over it.
+
+## Planned next update (not built)
+
+Scope and open questions: [docs/project_brief.md](docs/project_brief.md) → *Next update*; code notes:
+[docs/architecture.md](docs/architecture.md) §9; screens: [docs/design.md](docs/design.md) §9; package
+candidates: [docs/tech-stack.md](docs/tech-stack.md) §11.
+
+1. **Pause control** — a button, key and pad button. `Play.tsx` already folds pause reasons into
+   `halted`; Read text must keep working while paused.
+2. **More consoles: NDS, then PS1, then PSP.** Everything after the frame is console-independent. The
+   GBA-only places are `EmuCore` and `emu/` (240×160, GBA key mask), `ui/play/logic.ts` (`W`, `H`,
+   `GBA_BUTTONS`, `saveName`), `Rect`/`Regions` and `backup.ts` (boxes ≤ 240), `emu/rom.ts` (GBA header),
+   `desktop/files.ts` and `Library.tsx` (`*.gba` only). No core has been chosen or run yet: test a core
+   under the app's COOP/COEP headers before designing around it. Cores are bundled, never fetched at run
+   time; no BIOS or games are shipped; check each core's licence.
+3. **UX revamp** — scope not set; ask the user what it covers before changing screens.
