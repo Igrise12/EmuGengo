@@ -48,7 +48,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
   const engineRef = useRef(settings.ocrEngine);
   engineRef.current = settings.ocrEngine;
   /** Set while Read text / Test read runs: its regions, and the line it produced. */
-  const forced = useRef<{ regions: Regions; line: Line | null } | null>(null);
+  const forced = useRef<{ regions: Regions; line: Line | null; quiet: boolean } | null>(null);
   const watcher = useRef<TextWatcher | null>(null);
 
   const auto = settings.autoRead && !!rom.regions && !!emu;
@@ -83,7 +83,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
           const why = String((err as Error)?.message ?? err).replace(/\.$/, '');
           return void onErrorRef.current?.(`${name} could not read the box: ${why}. If its model files are missing, run npm run setup:ocr.`);
         }
-        if (!r.found) return void (f && setStatus('none'));
+        if (!r.found) return void (f && setStatus(f.quiet ? 'watching' : 'none'));
         setStatus('watching');
         const prev = linesRef.current.at(-1);
         const how = mergeRead(prev, r.text, r.frameHash);
@@ -116,10 +116,11 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
     };
   }, [emu, rom.id, auto]);
 
-  async function readNow(regions = rom.regions): Promise<Line | null> {
+  /** `quiet`: a read the user did not ask for (after an engine switch) does not report "no text found". */
+  async function readNow(regions = rom.regions, quiet = false): Promise<Line | null> {
     if (!watcher.current || !regions || busy.current) return null;
     busy.current = true;
-    forced.current = { regions, line: null };
+    forced.current = { regions, line: null, quiet };
     try {
       await watcher.current.readNow();
       return forced.current.line;

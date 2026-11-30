@@ -193,7 +193,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
   useEffect(() => {
     if (engineWas.current === settings.ocrEngine) return;
     engineWas.current = settings.ocrEngine;
-    if (!dialog) void reader.readNow();
+    if (!dialog) void reader.readNow(undefined, true);
   }, [settings.ocrEngine]);
 
   async function readText() {
@@ -230,7 +230,12 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
     const isGameKey = (code: string) => GBA_BUTTONS.some((b) => settings.keys[b] === code);
 
     const down = (e: KeyboardEvent) => {
-      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // The OCR select keeps focus when its list is closed without a choice; the arrow keys would then change
+      // the engine. A game key there goes back to the game (an open list takes its keys itself).
+      const onOcr = (e.target as Element | null)?.closest?.('.play-ocr') && isGameKey(e.code) && !['Enter', 'Space', 'Tab'].includes(e.code);
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (onOcr) stage.current?.focus();
+      else if (isTyping(e)) return;
       // A focused button keeps Enter/Space, and Tab keeps moving focus, except when the game itself has focus.
       const onGame = e.target === document.body || e.target === stage.current;
       if (!onGame && ['Enter', 'Space', 'Tab'].includes(e.code)) return;
