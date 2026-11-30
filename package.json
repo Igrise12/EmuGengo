@@ -1,6 +1,7 @@
 {
   "name": "gba-text-reader",
   "productName": "EmuGengo Testing",
+  "desktopName": "emugengo-testing.desktop",
   "version": "0.1.0",
   "private": true,
   "description": "EmuGengo: a local Japanese GBA text reader",
