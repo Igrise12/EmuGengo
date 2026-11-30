@@ -31,7 +31,8 @@
 | App name: **EmuGengo** | 2026-11-29 |
 | Three OCR engines, switchable while playing: Tesseract, manga-ocr and **MeikiOCR** (the best on the first game). They run inside the app; no Python sidecar | 2026-11-30 |
 | Test builds are an **AppImage** called **EmuGengo Testing** that shares the main app's data | 2026-11-30 |
-| Next update: a **pause control**, **NDS / PS1 / PSP**, and a **UX revamp** | 2026-11-30 |
+| Next update: a **pause control**, more consoles, and a **UX revamp** | 2026-11-30 |
+| Consoles for the next update: **SNES, NDS, PS1, PSP** (PS2 and GameCube cannot run inside the app; a captured native emulator would be a separate feature, not planned) | 2026-12-01 |
 
 ## One line
 
@@ -140,7 +141,7 @@ play (all OCR numbers so far come from 10 provisional smoke frames).
 | **Done 2026-11-30: OCR engines** | manga-ocr and MeikiOCR inside the app (ONNX, no sidecar), switchable in game; Furigana and Words switches; AppImage build | Measured on the smoke frames: Tesseract 8.4 %, manga-ocr 9.3 %, MeikiOCR 0.9 % characters wrong |
 | **Any time: glyph table** | Per-game exact character matching | Only if MeikiOCR misses the target on your own frames |
 | **Next: Pause** | A pause/resume control (see below) | The game stops and resumes from a button, a key and a pad button |
-| **Next: More consoles** | NDS, then PS1, then PSP (see below) | A game of each console boots, saves, and its text is read into the panel |
+| **Next: More consoles** | SNES, then NDS, then PS1, then PSP (see below) | A game of each console boots, saves, and its text is read into the panel |
 | **Next: UX revamp** | Scope to be set with you (see below) | You decide |
 | **Later: sentence links** | Opt-in "Open in Google Translate / DeepL" buttons | You decide when |
 
@@ -159,13 +160,15 @@ screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack
 - **To decide:** the default key and pad button; whether the game pauses by itself when the window
   loses focus.
 
-### 2. More consoles: NDS, PS1, PSP
+### 2. More consoles: SNES, NDS, PS1, PSP
 
 - **Why it fits:** everything after the game picture (OCR, words, dictionary, cards, quiz) does not
   care which console drew it. Only the emulator, the screen size, the buttons and the file handling
   are GBA-specific today.
-- **Order:** **NDS first** (pixel fonts and small files like GBA; new work is two screens and
-  touch), **PS1 second** (disc images of hundreds of MB, more buttons and analog sticks, often a
+- **Order (a recommendation, easiest first):** **SNES first** (Super Famicom: one screen, small
+  files, pixel fonts and a light emulator, so it is the cheapest way to prove the multi-console
+  work), **NDS second** (pixel fonts and small files like GBA; new work is two screens and
+  touch), **PS1 third** (disc images of hundreds of MB, more buttons and analog sticks, often a
   BIOS file), **PSP last** (the heaviest; its browser build may be too slow, and the fallback is a
   separate native emulator whose window we capture, a much bigger change).
 - **Approach to test first:** one adapter for *libretro* cores built for the browser, so each new
@@ -176,7 +179,8 @@ screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack
   which screen holds the text boxes; whether you have BIOS files for PS1.
 - **Constraints:** no BIOS and no games are shipped; cores are bundled with the app, never
   downloaded while it runs; each core's licence must be checked before it is bundled (the
-  well-known NDS, PS1 and PSP cores are GPL; today's mGBA is MPL-2.0).
+  well-known NDS, PS1 and PSP cores are GPL, and Snes9x's licence forbids commercial use; today's
+  mGBA is MPL-2.0).
 
 ### 3. UX revamp
 
@@ -247,6 +251,6 @@ Answered 2026-11-28: first game (Gyakuten Saiban, in `GBA/`), Linux only, JMdict
 2. **Characters' names.** Do you want the names list prefilled from the game's main cast, or built as
    you play? (It is a per-game list you can edit.)
 3. **Pause.** Which key and pad button, and should the game pause when the window loses focus?
-4. **Consoles.** Which game do you want to play first on NDS, PS1 and PSP (they become the test
+4. **Consoles.** Which game do you want to play first on SNES, NDS, PS1 and PSP (they become the test
    games)? Do you have a PS1 BIOS file? One games folder, or one per console?
 5. **UX revamp.** What bothers you most today, and is it the layout, the look, or both?

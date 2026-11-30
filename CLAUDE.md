@@ -88,7 +88,7 @@ candidates: [docs/tech-stack.md](docs/tech-stack.md) §11.
 
 1. **Pause control** — a button, key and pad button. `Play.tsx` already folds pause reasons into
    `halted`; Read text must keep working while paused.
-2. **More consoles: NDS, then PS1, then PSP.** Everything after the frame is console-independent. The
+2. **More consoles: SNES, then NDS, then PS1, then PSP.** Everything after the frame is console-independent. The
    GBA-only places are `EmuCore` and `emu/` (240×160, GBA key mask), `ui/play/logic.ts` (`W`, `H`,
    `GBA_BUTTONS`, `saveName`), `Rect`/`Regions` and `backup.ts` (boxes ≤ 240), `emu/rom.ts` (GBA header),
    `desktop/files.ts` and `Library.tsx` (`*.gba` only). No core has been chosen or run yet: test a core

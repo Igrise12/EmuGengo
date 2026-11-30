@@ -252,7 +252,7 @@ See [`project_brief.md`](project_brief.md) → *Next update* for scope and open 
 ### 9.2 More consoles
 
 - **Library:** each game shows its console; games of every console in one list.
-- **Play:** the game area follows the console's screen (GBA 240×160, NDS two 256×192 screens,
+- **Play:** the game area follows the console's screen (GBA 240×160, SNES 256×224, NDS two 256×192 screens,
   PS1 and PSP larger and not always one fixed size). NDS needs a layout for two screens next to
   the panel, and pointer input on the touch screen.
 - **Mark the text boxes:** drawn on the console's own screen; for NDS, on either screen.

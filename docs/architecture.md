@@ -323,6 +323,10 @@ running on the frozen frame, and **Read text** must keep working while paused.
 
 ### 9.2 More consoles
 
+Planned consoles, in order: SNES, NDS, PS1, PSP. SNES comes first because it needs only the
+general changes below (screen size, buttons, file types), with no second screen, touch, disc
+images or BIOS.
+
 Everything from the frame onward (`capture/`, `ocr/`, `nlp/`, `dict/`, `study/`) is
 console-independent. The GBA-specific places:
 

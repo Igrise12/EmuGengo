@@ -210,8 +210,10 @@ For the planned pause control and UX revamp no new package is expected. For more
 | Nostalgist.js | A loader for those cores | It fetches cores from a CDN by default; they must be bundled and served locally |
 | EmulatorJS | A loader with its own core builds; its docs list melonDS for NDS, and PSP (PPSSPP) since 4.2.0 | Same CDN default; its PSP core is described as demanding; which PS1 core it offers was not confirmed |
 | melonDS / DeSmuME browser builds | NDS only | Whether a maintained package exists; licence (GPL) |
+| Snes9x / bsnes (libretro cores) | SNES only | Licence: Snes9x is non-commercial, bsnes is GPL-3.0 (both from memory; confirm) |
 | A native emulator beside the app, with its window captured | Fallback for PSP if the browser build is too slow | Breaks "everything in the renderer"; a separate decision |
 
-Per console: **NDS** two 256×192 screens and touch; **PS1** disc images of hundreds of MB and,
+Per console: **SNES** 256×224 (a few games use a 512-wide mode), twelve buttons, `.sfc`/`.smc`
+files of a few MB; **NDS** two 256×192 screens and touch; **PS1** disc images of hundreds of MB and,
 for many games, a BIOS file from your own console; **PSP** 480×272 and the heaviest 3D load.
 No BIOS and no games are shipped.
