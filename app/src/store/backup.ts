@@ -92,7 +92,7 @@ const sane = (s: Rec) => {
 
 const CHECKS: Record<(typeof DATA)[number], (r: Rec) => boolean> = {
   roms: (r) =>
-    all(r, ['id', 'fileName', 'title'], str) && num(r.addedAt) && strs(r.names) && opt(r.lastPlayedAt, num) && opt(r.regions, regions),
+    all(r, ['id', 'fileName', 'title'], str) && num(r.addedAt) && strs(r.names) && opt(r.lastPlayedAt, num) && opt(r.playMs, num) && opt(r.regions, regions),
   history: (r) =>
     all(r, ['id', 'romId', 'text', 'frameHash'], str) &&
     num(r.at) &&

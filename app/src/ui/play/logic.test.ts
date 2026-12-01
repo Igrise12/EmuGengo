@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../../contracts.ts';
-import { clampRect, dragRect, fitScale, keyLabel, keyMask, mergeRead, padMask, saveName, toGba, worthSaving } from './logic.ts';
+import { clampRect, dragRect, fitScale, formatPlayTime, keyLabel, keyMask, mergeRead, padMask, saveName, toGba, worthSaving } from './logic.ts';
 
 const A = 1, B = 2, SELECT = 4, START = 8, RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
 
@@ -124,4 +124,11 @@ describe('mergeRead', () => {
     expect(mergeRead(fixed, 'こんにちは。元気？', 'h2')).toBe('add');
     expect(mergeRead(fixed, 'こんにち', 'h1')).toBe('keep');
   });
+});
+
+it('formats play time', () => {
+  expect(formatPlayTime(0)).toBe('under a minute');
+  expect(formatPlayTime(59_999)).toBe('under a minute');
+  expect(formatPlayTime(12 * 60_000 + 30_000)).toBe('12 min');
+  expect(formatPlayTime((3 * 60 + 5) * 60_000)).toBe('3 h 5 min');
 });

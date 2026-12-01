@@ -217,6 +217,8 @@ export interface RomMeta {
   title: string;
   addedAt: number;
   lastPlayedAt?: number;
+  /** Time the game has been running (not paused), in milliseconds. */
+  playMs?: number;
   regions?: Regions;
   /** Per-game names merged into one token before lookup. */
   names: string[];

@@ -32,8 +32,11 @@ Two views and a dialog; plain component state, no router.
 
 ### 2.1 Library
 Every `.gba` in the `GBA/` folder is shown as a cartridge card (title from the ROM header, last
-played, card count). Buttons: **Open GBA folder** and **Open file…** (for a ROM stored elsewhere).
-Per game: remove from the list, show saves. Note: "Put your own legally dumped ROMs in the GBA
+played, play time, card count). Buttons: **Open GBA folder** and **Open file…** (for a ROM stored elsewhere).
+Per game: **Play** (never played) or **Continue** (resumes the autosave) and **Start over** (boots from
+power-on and ignores the autosave, after a confirmation; the game's own `.sav` and slots 1–3 are kept,
+the autosave is replaced once you play); remove from the list. Play time counts while the game runs
+(not while paused by a dialog or after a read). Note: "Put your own legally dumped ROMs in the GBA
 folder."
 
 ### 2.2 First time in a game: mark the text boxes

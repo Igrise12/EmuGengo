@@ -20,7 +20,7 @@ type DictState = { done: number; total: number } | 'ready' | Error;
 function Root() {
   const { settings } = useSettings();
   const [dict, setDict] = useState<DictState>({ done: 0, total: 0 });
-  const [game, setGame] = useState<{ rom: RomMeta; bytes?: Uint8Array } | null>(null);
+  const [game, setGame] = useState<{ rom: RomMeta; bytes?: Uint8Array; fresh?: boolean } | null>(null);
 
   useEffect(() => {
     const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -66,9 +66,9 @@ function Root() {
         </div>
       )}
       {game ? (
-        <Play key={game.rom.id} rom={game.rom} bytes={game.bytes} onExit={() => setGame(null)} />
+        <Play key={game.rom.id} rom={game.rom} bytes={game.bytes} fresh={game.fresh} onExit={() => setGame(null)} />
       ) : (
-        <Library onPlay={(rom, bytes) => setGame({ rom, bytes })} />
+        <Library onPlay={(rom, bytes, fresh) => setGame({ rom, bytes, fresh })} />
       )}
       <small className="app-version">v{version}</small>
     </>

@@ -5,6 +5,8 @@ import { romInfo } from '../../emu/rom.ts';
 import { platform } from '../../platform/index.ts';
 import { openDb } from '../../store/db.ts';
 import { allCards, listRoms, putRom } from '../../store/stores.ts';
+import { formatPlayTime } from './logic.ts';
+import { Modal } from './Modal.tsx';
 import { SettingsDialog } from './SettingsDialog.tsx';
 
 // shortcut: hidden games are kept per browser profile, not in the backup; move to RomMeta if that matters.
@@ -36,11 +38,13 @@ async function metaFor(db: IDBDatabase, known: RomMeta[], file: string, bytes?: 
   return rom;
 }
 
-export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): void }) {
+/** `fresh`: start from power-on instead of the autosave. */
+export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array, fresh?: boolean): void }) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState(readHidden);
   const [settings, setSettings] = useState(false);
+  const [restart, setRestart] = useState<RomMeta | null>(null);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -137,7 +141,7 @@ export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): 
         </p>
       ) : (
         <ul className="play-cards">
-          {shown.map(({ file, rom, error: err }, i) => (
+          {shown.map(({ file, rom, error: err }) => (
             <li key={file} className="play-cart">
               <div className="play-cart-label" aria-hidden="true">
                 {rom?.title || '?'}
@@ -149,6 +153,7 @@ export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): 
               ) : (
                 <p className="play-cart-meta">
                   {rom?.lastPlayedAt ? `Last played ${new Date(rom.lastPlayedAt).toLocaleString()}` : 'Not played yet'}
+                  {rom?.playMs ? ` · ${formatPlayTime(rom.playMs)} played` : ''}
                   {' · '}
                   {counts[rom!.id] ?? 0} cards
                 </p>
@@ -156,8 +161,13 @@ export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): 
               <div className="play-row">
                 {rom && (
                   <button className="play-btn play-btn-primary" onClick={() => onPlay(rom)}>
-                    {i === 0 && rom.lastPlayedAt ? 'Continue' : 'Play'}
+                    {rom.lastPlayedAt ? 'Continue' : 'Play'}
                     <span className="play-sr"> {rom.title || file}</span>
+                  </button>
+                )}
+                {rom?.lastPlayedAt && (
+                  <button className="play-btn" onClick={() => setRestart(rom)}>
+                    Start over<span className="play-sr"> {rom.title || file}</span>
                   </button>
                 )}
                 <button className="play-btn" onClick={() => hide(file)}>
@@ -186,6 +196,30 @@ export function Library({ onPlay }: { onPlay(rom: RomMeta, bytes?: Uint8Array): 
       <p className="play-dim">Put your own legally dumped ROMs in the GBA folder. Saves go to GBA/saves.</p>
 
       {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+      {restart && (
+        <Modal title="Start over?" onClose={() => setRestart(null)}>
+          <p>
+            {restart.title || restart.fileName} starts from power-on, as if you had just switched the console on. The game's own
+            save file is kept, so you can still load it from the game's menu.
+          </p>
+          <p>Where Continue would resume (the autosave) is replaced once you play. Save states in slots 1–3 are kept.</p>
+          <div className="play-row">
+            <button className="play-btn" onClick={() => setRestart(null)}>
+              Cancel
+            </button>
+            <button
+              className="play-btn play-btn-primary"
+              onClick={() => {
+                const rom = restart;
+                setRestart(null);
+                onPlay(rom, undefined, true);
+              }}
+            >
+              Start over
+            </button>
+          </div>
+        </Modal>
+      )}
     </main>
   );
 }

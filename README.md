@@ -26,7 +26,9 @@ It runs fully offline. There is no AI model, no server, no account and no GPU re
 **Play**
 - The emulator runs inside the app (mGBA as WebAssembly for GBA today), with keyboard and gamepad
   support, fast-forward, save states and saves kept as real files
-- A library of the games in your ROM folder (`GBA/` today)
+- A library of the games in your ROM folder (`GBA/` today), with play time per game
+- **Continue** where you left off, or **Start over** from power-on (your in-game save and save
+  slots are kept)
 - Tested with Gyakuten Saiban, Final Fantasy VI Advance and Mother 3
 
 **Read the game's text**
@@ -129,5 +131,4 @@ Design documents: [architecture](docs/architecture.md), [UI design](docs/design.
 - A dictionary cannot pick the sense that fits a particular line: the most likely meaning is shown
   first, with the other meanings one click away. There is no whole-sentence translation.
 - No Anki export; flashcards live inside the app.
-- OCR depends on the game's font and text box. Some styles are not read yet: Shin Megami Tensei II's
-  outlined white text on a grey box returns no text.
+- OCR depends on the game's font and text box; mark the box tightly and check it with Test read.

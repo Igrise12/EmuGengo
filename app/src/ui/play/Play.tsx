@@ -46,7 +46,8 @@ const STATUS = {
   nobox: 'Box not set',
 };
 
-export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }) {
+/** `fresh`: boot from power-on and ignore the autosave (Start over in the library). */
+export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean; onExit(): void }) {
   const { settings, update } = useSettings();
   const [rom, setRom] = useState(props.rom);
   const [emu, setEmu] = useState<Emu | null>(null);
@@ -71,8 +72,11 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
     if (quiz.popQuiz && ++newLines.current % quiz.popQuizEvery === 0) setDialog((d) => d ?? { kind: 'popquiz' });
   }, (msg) => say(msg));
 
+  // Latest record: updates from timers and cleanups must not write back a stale copy.
+  const romRef = useRef(rom);
   const updateRom = (patch: Partial<RomMeta>) => {
-    const next = { ...rom, ...patch };
+    const next = { ...romRef.current, ...patch };
+    romRef.current = next;
     setRom(next);
     void openDb().then((db) => putRom(db, next));
   };
@@ -112,12 +116,13 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
       if (!live) return;
       await e.loadRom(bytes, sram);
       // Resume from the autosave. Without this the autosave timer would overwrite it with the title screen.
-      const auto = settingsRef.current.autosaveSec ? await platform.readSave(saveName(rom.fileName, `state${AUTOSAVE_SLOT}`)) : null;
+      const auto = settingsRef.current.autosaveSec && !props.fresh ? await platform.readSave(saveName(rom.fileName, `state${AUTOSAVE_SLOT}`)) : null;
       if (auto)
         await e.loadState(auto).then(
           () => say('Resumed where you left off'),
           () => {}, // a state that no longer loads: start from the title screen
         );
+      if (props.fresh) say('Started from the beginning');
       booted = e;
       e.onSramChange(() => {
         if (!live) return; // a late callback from a game that was closed must not write this game's save
@@ -169,6 +174,24 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; onExit(): void }
     if (emu) halted ? emu.pause() : emu.resume();
   }, [emu, halted]);
   useEffect(() => emu?.setSpeed(fast ? FAST : settings.speed), [emu, fast, settings.speed]);
+
+  // ── Play time: counted while the game runs, stored every 30 s and when it stops ──
+  // shortcut: closing the window drops up to 30 s of play time; flush on beforeunload if that matters.
+  const running = !!emu && !halted;
+  useEffect(() => {
+    if (!running) return;
+    let since = Date.now();
+    const flush = () => {
+      const now = Date.now();
+      updateRom({ playMs: (romRef.current.playMs ?? 0) + (now - since) });
+      since = now;
+    };
+    const t = setInterval(flush, 30_000);
+    return () => {
+      clearInterval(t);
+      flush();
+    };
+  }, [running]);
   useEffect(() => (emu as { setVolume?(v: number): void } | null)?.setVolume?.(muted ? 0 : 1), [emu, muted]);
 
   useEffect(() => {

@@ -227,7 +227,7 @@ IndexedDB through a small wrapper of our own (or `idb-keyval`), at the fixed ori
 
 | Store | Key | Value |
 |---|---|---|
-| `roms` | SHA-1 of the file | file name, title, addedAt, lastPlayedAt, `regions[]`, `names[]` (metadata only; ROM bytes stay in `GBA/`) |
+| `roms` | SHA-1 of the file | file name, title, addedAt, lastPlayedAt, playMs, `regions[]`, `names[]` (metadata only; ROM bytes stay in `GBA/`) |
 | `history` | `romId/at` | Line (see §3.2); keep the last ~500 per ROM |
 | `vocab` | `id` (indexes: `nextReviewAt`, `term`, `romId`) | Card |
 | `reviewLog` | `id` | cardId, at, grade, durationMs, state before/after (stats and undo) |

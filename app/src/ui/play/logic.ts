@@ -106,3 +106,11 @@ const KEY_NAMES: Record<string, string> = {
 /** Short label for a KeyboardEvent.code: KeyZ → Z, Digit1 → 1, ArrowUp → ↑. */
 export const keyLabel = (code: string | undefined) =>
   !code ? '—' : (KEY_NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '));
+
+/** Play time for the library card: "under a minute", "12 min", "3 h 5 min". */
+export function formatPlayTime(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return 'under a minute';
+  const h = Math.floor(min / 60);
+  return h ? `${h} h ${min % 60} min` : `${min} min`;
+}
