@@ -54,23 +54,36 @@ export function otsu3(g: Uint8Array, skip?: Uint8Array | null): [number, number]
 }
 
 /**
- * 1 where a pixel is text. The largest class is the background; text is the extreme class (dark or
- * bright) whose mean is farthest from it. Null when the pixels are one flat level.
+ * 1 where a pixel is text; `w` is the image width. The largest class is the background. When that is the
+ * mid class, both extremes may be text and its drop shadow (FF6, SMT2: light glyphs, dark shadow one pixel
+ * right and down): the class that sits up-left of the other at least twice as often as the reverse is the
+ * glyph. Otherwise (outlined text, scenery) text is the extreme whose mean is farthest from the background.
+ * Null when the pixels are one flat level.
+ * shortcut: a shadow or highlight up-left of the glyph would pick the wrong class; no such game seen yet.
  */
-export function binarize(g: Uint8Array, skip?: Uint8Array | null): Uint8Array | null {
+export function binarize(g: Uint8Array, w: number, skip?: Uint8Array | null): Uint8Array | null {
   const [t1, t2] = otsu3(g, skip);
-  const cls = (v: number) => (v <= t1 ? 0 : v <= t2 ? 1 : 2);
+  const cls = Array.from(g, (v, i) => (skip?.[i] ? -1 : v <= t1 ? 0 : v <= t2 ? 1 : 2));
   const count = [0, 0, 0], sum = [0, 0, 0];
-  g.forEach((v, i) => {
-    if (skip?.[i]) return;
-    count[cls(v)]++;
-    sum[cls(v)] += v;
+  cls.forEach((k, i) => {
+    if (k < 0) return;
+    count[k]++;
+    sum[k] += g[i];
   });
   if (!count[0] || !count[2]) return null;
   const bg = count.indexOf(Math.max(...count));
   const mean = (k: number) => sum[k] / count[k];
-  const text = bg === 0 ? 2 : bg === 2 ? 0 : Math.abs(mean(0) - mean(1)) > Math.abs(mean(2) - mean(1)) ? 0 : 2;
-  return g.map((v, i) => (!skip?.[i] && cls(v) === text ? 1 : 0));
+  let text = bg === 0 ? 2 : bg === 2 ? 0 : Math.abs(mean(0) - mean(1)) > Math.abs(mean(2) - mean(1)) ? 0 : 2;
+  if (bg === 1) {
+    // ul[k]: pixels of extreme k whose right, lower or lower-right neighbour is the other extreme.
+    const ul = [0, 0, 0];
+    for (let i = 0; i < cls.length - w; i++)
+      if ((cls[i] === 0 || cls[i] === 2) && (i + 1) % w) // skip the last column: its right neighbour wraps
+        for (const j of [i + 1, i + w, i + w + 1]) if (cls[j] === 2 - cls[i]) ul[cls[i]]++;
+    if (ul[0] && ul[0] >= 2 * ul[2]) text = 0;
+    else if (ul[2] && ul[2] >= 2 * ul[0]) text = 2;
+  }
+  return Uint8Array.from(cls, (k) => (k === text ? 1 : 0));
 }
 
 /** 1 inside `r` (given relative to `area`), 0 elsewhere; null when there is nothing to mask. */
@@ -90,7 +103,7 @@ export const BORDER = 10;
 /** Text mask (1 = ink) of region `r`, with `ignore` masked out; null when the region has no contrast. */
 export function inkOf(frame: Img, r: Rect, ignore?: Rect): { ink: Uint8Array; w: number; h: number } | null {
   const c = crop(frame, r);
-  const ink = binarize(grey(c), maskOf({ ...r, w: c.width, h: c.height }, ignore));
+  const ink = binarize(grey(c), c.width, maskOf({ ...r, w: c.width, h: c.height }, ignore));
   return ink && { ink, w: c.width, h: c.height };
 }
 

@@ -16,18 +16,27 @@ describe('otsu3 / binarize', () => {
     const [t1, t2] = otsu3(g);
     expect(t1).toBeGreaterThanOrEqual(50);
     expect(t2).toBeLessThan(200);
-    expect([...binarize(g)!]).toEqual([1, 1, 1, 0, 0, 0, 0, 0]);
+    expect([...binarize(g, g.length)!]).toEqual([1, 1, 1, 0, 0, 0, 0, 0]);
   });
 
   it('takes bright text over two background levels (translucent box)', () => {
     // 20 dark scenery + 20 box tint + 6 white text
     const g = new Uint8Array([...Array(20).fill(10), ...Array(20).fill(70), ...Array(6).fill(255)]);
-    expect([...binarize(g)!].filter(Boolean).length).toBe(6);
-    expect(binarize(g)![45]).toBe(1);
+    expect([...binarize(g, g.length)!].filter(Boolean).length).toBe(6);
+    expect(binarize(g, g.length)![45]).toBe(1);
+  });
+
+  it('takes the glyph, not its drop shadow, even when the shadow is farther from the box colour', () => {
+    // 6×6 box (110) with a light stroke (170) at x=1, y=1..3 and its dark shadow (40) one pixel right and down.
+    const g = new Uint8Array(36).fill(110);
+    for (const y of [1, 2, 3]) g[y * 6 + 1] = 170;
+    for (const y of [2, 3, 4]) g[y * 6 + 2] = 40;
+    const ink = binarize(g, 6)!;
+    expect([...ink.keys()].filter((i) => ink[i])).toEqual([7, 13, 19]);
   });
 
   it('returns null for a flat region', () => {
-    expect(binarize(new Uint8Array(9).fill(80))).toBeNull();
+    expect(binarize(new Uint8Array(9).fill(80), 3)).toBeNull();
   });
 });
 

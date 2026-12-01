@@ -99,6 +99,8 @@ crate as a sidecar (see `later/rust-tauri/`).
 - **Preprocess** (measured on 10 smoke frames, 2026-11-28): crop at 1× (upscaling made Tesseract
   worse: 39 % error at 4×, 14 % at 1×), grey = the brightest of R, G, B (luma hid the green text),
   three-level Otsu (the text box is see-through), text dark on white, white border of 10 px.
+  Drop-shadowed text (FF6, SMT2: light glyph, dark shadow one pixel right and down) takes the class
+  that sits up-left of the other; before 2026-12-01 the shadow was taken and these games read nothing.
   To be re-tuned on the user's test frames.
 - A read produces a **Line** `{ id, romId, at, speaker?, text, frameHash, image? }`; the frame crop
   is kept as a small PNG blob so cards can show the original screen.
