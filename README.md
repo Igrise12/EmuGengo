@@ -1,19 +1,33 @@
 # EmuGengo
 
-**Learn Japanese by playing Japanese Game Boy Advance games.**
+**Learn Japanese by playing Japanese retro games.**
 
-EmuGengo is a desktop app that runs a GBA emulator next to a reading panel. When a dialogue box
+EmuGengo is a desktop app that runs an emulator next to a reading panel. When a dialogue box
 finishes drawing, the app reads it with OCR and shows each line as words with furigana and a
 short English meaning. Click a word to study it, turn it into a flashcard, and quiz yourself on
 the words you met in your own games.
 
+Everything after the game picture (OCR, dictionary, flashcards, quiz) works the same whatever
+console drew it. **Game Boy Advance** is supported today; **Super Famicom (SNES)**, **Nintendo DS**,
+**PlayStation** and **PSP** are next (see [Roadmap](#roadmap)).
+
 It runs fully offline. There is no AI model, no server, no account and no GPU requirement.
+
+| Console | Status |
+|---|---|
+| Game Boy Advance | Supported (mGBA) |
+| Super Famicom / SNES | Planned, next |
+| Nintendo DS | Planned |
+| PlayStation | Planned |
+| PSP | Planned |
 
 ## Features
 
 **Play**
-- mGBA (WebAssembly) inside the app, with keyboard and gamepad support, fast-forward and saves kept as real files
-- A library of the `.gba` files in your `GBA/` folder
+- The emulator runs inside the app (mGBA as WebAssembly for GBA today), with keyboard and gamepad
+  support, fast-forward, save states and saves kept as real files
+- A library of the games in your ROM folder (`GBA/` today)
+- Tested with Gyakuten Saiban, Final Fantasy VI Advance and Mother 3
 
 **Read the game's text**
 - Mark the dialogue box (and the speaker-name box) once per game
@@ -59,7 +73,8 @@ npm run setup:ocr       # once: Tesseract data and the OCR models (about 143 MB)
 npm run dev             # run in development
 ```
 
-Put your own legally dumped `.gba` files in `GBA/`. No games or BIOS files are included.
+Put your own legally dumped `.gba` files in `GBA/` (other consoles will get their own folders when
+they are added). No games or BIOS files are included.
 
 Other commands:
 
@@ -71,6 +86,8 @@ npm run typecheck
 ```
 
 ## Controls
+
+Default bindings for GBA:
 
 | GBA | Keyboard | Gamepad |
 |---|---|---|
@@ -101,8 +118,10 @@ Design documents: [architecture](docs/architecture.md), [UI design](docs/design.
 
 ## Roadmap
 
+- **More consoles**, easiest first: Super Famicom / SNES, then Nintendo DS (two screens), PlayStation,
+  and PSP. The emulator cores will be bundled with the app, never downloaded at run time; no BIOS or
+  games are shipped.
 - Pause control (button, key and pad button)
-- More consoles: SNES, then NDS, PS1 and PSP
 - A UX revamp
 
 ## Limits
@@ -110,3 +129,5 @@ Design documents: [architecture](docs/architecture.md), [UI design](docs/design.
 - A dictionary cannot pick the sense that fits a particular line: the most likely meaning is shown
   first, with the other meanings one click away. There is no whole-sentence translation.
 - No Anki export; flashcards live inside the app.
+- OCR depends on the game's font and text box. Some styles are not read yet: Shin Megami Tensei II's
+  outlined white text on a grey box returns no text.
