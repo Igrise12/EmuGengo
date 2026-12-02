@@ -4,7 +4,7 @@ export const DEVLOG: { version: string; date: string; changes: string[] }[] = [
     version: '0.3.0',
     date: '2026-12-03',
     changes: [
-      'NDS, PS1 and PSP games, next to GBA. PSP games have no save states for now (the game’s own saves work). PS1 games need your own console BIOS in PS1/BIOS/.',
+      'NDS, PS1 and PSP games, next to GBA. PSP games have no save states for now (the game’s own saves work). Put your own console’s BIOS in PS1/BIOS/: without it fewer PS1 games run.',
       'One games folder with GBA/, NDS/, PS1/ and PSP/ inside.',
       'Pause: a button, the P key, or a pad button.',
       'New Home screen: the last screen of each game, where you left off, and a shelf to pick a game with the keyboard or a pad.',

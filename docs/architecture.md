@@ -90,8 +90,9 @@ file in `app/src/consoles/` (`gba.ts`, `nds.ts`, `ps1.ts`, `psp.ts`; `index.ts` 
 | `info(name)` | Id and title without reading a whole disc: GBA hashes the file (as before 0.3, so old cards and history stay linked); the others hash the first MiB and add the size. NDS reads the title from its header; PS1 and PSP use the file name |
 | `files(name)` | The files the core needs: the ROM; for PS1 the `.cue`, every track it names, and the first BIOS found in `PS1/BIOS/` |
 
-Screens read the running game's console (`consoleOf(rom)`); nothing outside `consoles/` and `emu/`
-names a console. Adding a console is one new file there plus its entry in `desktop/files.ts`.
+Screens read the running game's console (`consoleOf(rom)`); sizes, buttons and file rules are not
+written anywhere else (a screen names a console only for a default or a special case, e.g. the
+NDS help line in the text boxes dialog). Adding a console is one new file there plus its entry in `desktop/files.ts`.
 
 **Settings per console:** `settings.consoles[id] = { keys, pad, ocrScale }` holds only what the
 user changed; `consoleSettings()` lays it over the defaults. Bindings saved before 0.3 (GBA buttons
@@ -157,7 +158,19 @@ paused, because `frame()` does.
   To be re-tuned on the user's test frames.
   **Upscale:** Settings → Text boxes → *Enlarge text before reading* (1× to 4×, per console,
   `ConsoleSettings.ocrScale`) is passed from `useReader` through `readText` to `preprocess`. The
-  default is 1× for every console: the only measurement so far is the GBA one above.
+  default is 1× for every console, because enlarging did not beat 1× on anything measured so far
+  (2026-12-03, character error rate at 1× / 2× / 3×; few frames, so a first look only):
+
+  | Frames | MeikiOCR | Tesseract |
+  |---|---|---|
+  | GBA, 10 smoke frames | 0.9 / 2.3 / 1.4 % | 8.4 / 23 / 39 % (4×) |
+  | NDS Gyakuten Saiban, 6 frames | 27 / 28 / 29 % | 32 / 45 / 53 % |
+  | PSP Final Fantasy IV, 2 text screens | 3.9 / 3.9 / 5.9 % and 1.6 / 2.4 / 1.6 % | 5.9 / 14 / 23 % and 4.8 / 11 / 13 % |
+
+  The NDS rate is high for two reasons that are not the enlargement: one line of light-blue
+  "thought" text was not found at all, and the reference text used `・・・` where the engine writes
+  `……`; four of the six lines were read without an error. A smoother enlargement (bilinear on the
+  text mask) was tried and was no better. The setting stays for fonts smaller than the ones measured.
 - A read produces a **Line** `{ id, romId, at, speaker?, text, frameHash, image? }`; the frame crop
   is kept as a small PNG blob so cards can show the original screen.
 - **Test frames (dev tool):** Settings → Text boxes → *Save test frame* stores the full
@@ -390,5 +403,5 @@ anything more.
 - **Play screen redesign.** Only the home screen, the Pause button and the "Paused" overlay follow
   the Figma draft. `contracts.ts` (Settings) and `ui/shared.tsx` stay the shared contract, and the
   panel text must stay real selectable text, not inside buttons, or Yomitan stops scanning it.
-- **Test frames per console.** `test/frames/` holds GBA frames only, so OCR on NDS, PS1 and PSP
-  text is unmeasured.
+- **Test frames per console.** `test/frames/` holds GBA frames only; NDS and PSP were spot-checked
+  with a few throw-away frames (§3.2), PS1 not at all.

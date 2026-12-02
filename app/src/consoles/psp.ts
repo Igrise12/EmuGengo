@@ -16,6 +16,7 @@ export const psp: ConsoleDef = {
   pad: without2(PS_PAD),
   ocrScale: 1,
   bottomBox: { x: 16, y: 184, w: 448, h: 80 },
+  wholePixels: false,
   reloadOnExit: true,
   states: false,
   createCore: async (canvas) =>

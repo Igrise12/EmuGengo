@@ -40,6 +40,8 @@ function sizeCanvas(canvas: HTMLCanvasElement, def: ConsoleDef, s: number, left:
     width: `${def.size.w / devicePixelRatio}px`,
     height: `${def.size.h / devicePixelRatio}px`,
     transform: `scale(${s})`,
+    // Between whole sizes, sharp pixels come out uneven: smooth them.
+    imageRendering: Number.isInteger(s) ? 'pixelated' : 'auto',
     left: `${left}px`,
     top: `${top}px`,
   });
@@ -212,7 +214,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const dpr = devicePixelRatio;
-      const s = fitScale(width, height, dpr, def.size);
+      const s = fitScale(width, height, dpr, def.size, def.wholePixels);
       sizeCanvas(canvas, def, s, Math.floor((width * dpr - w * s) / 2) / dpr, Math.floor((height * dpr - h * s) / 2) / dpr);
     });
     ro.observe(el);

@@ -17,7 +17,7 @@ It runs fully offline. There is no AI model, no server, no account and no GPU re
 |---|---|
 | Game Boy Advance | Supported (mGBA) |
 | Nintendo DS | Supported (DeSmuME); both screens, touch with the mouse |
-| PlayStation | Supported (PCSX-ReARMed); needs the BIOS of your own console |
+| PlayStation | Supported (PCSX-ReARMed); use the BIOS of your own console (without one the core's built-in replacement runs fewer games) |
 | PSP | Supported (PPSSPP), without save states for now: save inside the game |
 | Super Famicom / SNES | Planned, next |
 
@@ -146,6 +146,7 @@ Design documents: [architecture](docs/architecture.md), [UI design](docs/design.
   first, with the other meanings one click away. There is no whole-sentence translation.
 - No Anki export; flashcards live inside the app.
 - OCR depends on the game's font and text box; mark the box tightly and check it with Test read.
-  The engines were tuned on one GBA game; text on NDS, PS1 and PSP has not been measured yet.
+  The engines were tuned on one GBA game; NDS and PSP text was only spot-checked (MeikiOCR read it
+  best), PS1 text not at all. Enlarging the text before reading did not help on the frames measured.
 - Leaving an NDS, PS1 or PSP game reloads the window (the emulator core can load one game per start).
 - A PlayStation or PSP disc is held in memory while it runs: a 1.8 GB PSP game needs about 2.2 GB.

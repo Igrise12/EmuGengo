@@ -1,9 +1,6 @@
 import type { ConsoleDef } from '../contracts.ts';
 import { headInfo, oneFile } from './files.ts';
 
-/** Game title from the NDS header: 12 ASCII bytes at offset 0. */
-export const ndsTitle = (head: Uint8Array) => String.fromCharCode(...head.subarray(0, 12)).replace(/\0+$/, '').trim();
-
 export const nds: ConsoleDef = {
   id: 'nds',
   name: 'NDS',
@@ -30,6 +27,7 @@ export const nds: ConsoleDef = {
   ocrScale: 1,
   // The lower part of the top screen.
   bottomBox: { x: 4, y: 136, w: 248, h: 52 },
+  wholePixels: false,
   reloadOnExit: true,
   states: true,
   createCore: async (canvas) =>
@@ -40,6 +38,7 @@ export const nds: ConsoleDef = {
       savExt: '.dsv',
       options: { desmume_screens_layout: 'top/bottom', desmume_screens_gap: '0', desmume_pointer_mouse: 'enabled', desmume_pointer_type: 'touch' },
     }),
-  info: headInfo('nds', ndsTitle),
+  // The header's title is 12 letters, cut off (`GYAKUTEN YOM`): the file name reads better.
+  info: headInfo('nds'),
   files: oneFile('nds'),
 };

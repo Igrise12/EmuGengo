@@ -66,6 +66,13 @@ describe('fitScale', () => {
     expect(fitScale(800, 600, 1.25, G)).toBe(4); // 1000×750 device px
   });
 
+  it('fills the box for consoles that are not pixel art', () => {
+    const ps1 = { w: 640, h: 480 };
+    expect(fitScale(500, 800, 1, ps1, false)).toBeCloseTo(0.78125); // smaller than the frame: shrink, do not stick out
+    expect(fitScale(1500, 900, 1, ps1, false)).toBe(1.875); // 1× would leave half the space empty
+    expect(fitScale(1400, 1000, 1, ps1, false)).toBe(2); // 2.08 fits: the whole number is close enough
+  });
+
   it('never goes below 1', () => {
     expect(fitScale(100, 50, 1, G)).toBe(1);
   });

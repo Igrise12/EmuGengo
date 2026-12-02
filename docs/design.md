@@ -8,6 +8,8 @@
 > The earlier design (translation panel, companions, second screen) is in
 > [`later/design.md`](later/design.md).
 > Updated 2026-11-30: OCR picker and Furigana / Words switches (§2.3); planned next update (§9).
+> Updated 2026-12-03 (0.3.0): Home screen from the Figma draft (§2.1), Pause (§2.3), consoles (§2.2, §3, §8).
+> Figma file: `EmuGengo` (Home frames 5:2, 5:121, 5:240, 5:260; Play draft 11:2).
 
 ## 1. Principles
 
@@ -24,20 +26,51 @@
 ## 2. Screens
 
 ```
-Library   – games found in the GBA/ folder, continue last
+Home      – games found in GBA/ NDS/ PS1/ PSP/, by console; continue the last one
 Play      – game + panel (Text · Flashcards · Quiz), main screen
 Settings  – dialog over Play (see §8)
 ```
 Two views and a dialog; plain component state, no router.
 
-### 2.1 Library
-Every `.gba` in the `GBA/` folder is shown as a cartridge card (title from the ROM header, last
-played, play time, card count). Buttons: **Open GBA folder** and **Open file…** (for a ROM stored elsewhere).
-Per game: **Play** (never played) or **Continue** (resumes the autosave) and **Start over** (boots from
-power-on and ignores the autosave, after a confirmation; the game's own `.sav` and slots 1–3 are kept,
-the autosave is replaced once you play); remove from the list. Play time counts while the game runs
-(not while paused by a dialog or after a read). Note: "Put your own legally dumped ROMs in the GBA
-folder."
+### 2.1 Home (the library)
+Built from the Figma draft; colours and type come from the tokens in §5, so the light theme follows.
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ EmuGengo   [L] All · GBA · NDS · PS1 · PSP [R]   Open games folder  Open file…  Settings │
+├──────────────────────────────────────────────┬───────────────────────────────┤
+│                                              │ PS1  PlayStation              │
+│   last screenshot of the selected game       │ Final Fantasy VII             │
+│   (the console's aspect ratio; a game never  │ file name                     │
+│    played shows its title instead)           │ Where you left off            │
+│                                              │ 「…the last line read…」        │
+│                                              │ 3 h 5 min · 42 cards · date   │
+│                                              │ [A Continue] [Start over]     │
+│                                              │ Remove from list              │
+├──────────────────────────────────────────────┴───────────────────────────────┤
+│ ▣ ▢ ▢ ▢ ▢ ▢ …   shelf: one thumbnail per game, scrolls sideways               │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ ◀ ▶ Choose game · L R Console · A Continue · SELECT Start over · START Settings │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+- **Tabs** filter by console; **All** shows every game, last played first. An empty tab says so.
+- **Selected game:** its last screenshot (stored when the game autosaves and when you leave it),
+  console, title, file name, the last line read in it, play time, cards, last played.
+  **Continue** (or **Play** for a game never played) resumes the autosave; **Start over** boots from
+  power-on after a confirmation (the game's own save and slots 1–3 are kept) and is not offered for
+  PSP, which has no save states; **Remove from list** hides the game ("N hidden. Show all" brings
+  them back).
+- **Keys:** ← → choose a game, `A` / `S` change the console tab, `Z` or Enter plays, `\` starts
+  over. **Gamepad:** D-pad left/right, LB/RB, South, Back, Start (Settings). Neither acts while a
+  dialog is open.
+- **Open games folder** opens the folder that holds `GBA/`, `NDS/`, `PS1/`, `PSP/` (and creates
+  them); **Open file…** plays a single-file game stored elsewhere (`.gba`, `.nds`, `.iso`, `.cso`).
+  The list is read again whenever the window gets the focus back, so there is no Refresh button.
+- **First run / no games:** a short text on where games go (one folder per console; a PlayStation
+  game is a folder with its `.cue` and `.bin` files; the BIOS in `PS1/BIOS/`) with the two Open
+  buttons. **Loading** and **folder error** (with Try again) have their own states.
+- The version badge at the bottom right opens **What's new** (the list in `app/src/devlog.ts`).
+- Titles: GBA from the ROM header; the other consoles from the file name without its tags.
+- Not in the draft and not built: the SNES tab, box art.
 
 ### 2.2 First time in a game: mark the text boxes
 1. Overlay on the paused game: "Drag a box around the **dialogue text**."
@@ -45,6 +78,10 @@ folder."
 3. Optional **Ignore area** for the blinking ▼ arrow.
 4. **Test read** shows the cleaned-up image and the OCR result.
 5. Saved per game; presets **Bottom box** and **Whole screen**; editable in Settings → Text boxes.
+
+Boxes are in the console's own pixels. For NDS the picture is both screens, top above bottom, so
+a box can sit on either; the Bottom box preset there is the bottom of the *top* screen, where most
+games put dialogue.
 
 ### 2.3 Play (main screen)
 
@@ -67,13 +104,26 @@ Panel on the **right** by default, switchable to the left (Settings → Panel). 
 │  ● Watching                               │ └─────────────────────────────────┘ │
 └───────────────────────────────────────────┴─────────────────────────────────────┘
 ```
-Narrow screens: game on top, panel below. The controls hint row can be hidden.
+Narrow screens: game on top, panel below. The controls hint row can be hidden; it lists the
+running console's buttons (○ ✕ △ □ on PlayStation and PSP).
 
-**Bottom bar:** **Save** (Ctrl+S), **Read text** (Space; a big button like the reference's
-Translate), mute, **Menu**, and an **OCR** picker (Tesseract · manga-ocr · MeikiOCR). Picking an
+**Game picture:** GBA is enlarged by whole numbers only, so its pixels stay sharp. NDS, PS1 and
+PSP fill the space (a 640×480 picture at 1× would be small in a large window and too big for a
+small one); between whole sizes the picture is smoothed. On NDS the mouse on the lower screen is
+the touch screen.
+
+**Bottom bar:** **Save** (Ctrl+S; not on PSP), **Read text** (Space; a big button like the
+reference's Translate), **Pause / Resume** (P), **Sound on / Sound off**, **Menu**, and an **OCR** picker (Tesseract · manga-ocr · MeikiOCR). Picking an
 engine does not interrupt the game: the current box is read again at once, and the new read
 replaces the last line. Status chip: `Watching` · `Loading OCR…` · `Reading…` ·
 `No Japanese text found` · `Box not set`.
+
+**Pause** (from the Figma draft's Play frame): the button, the **P** key or the console's pad
+button. The game is dimmed under a "Paused" heading and the line "Press P or Resume to go on. Read
+text and the panel keep working." Only those three controls resume; game keys do not, and the
+game does not pause by itself when the window loses focus. Read text, the panel, flashcards and
+the quiz all work while paused. (Pause-on-read keeps its own small "Paused. Press any game key to
+go on." note.)
 
 **Panel header:** **Play (V)** reads the current line aloud; pager `‹ 1/12 ›` with **B** (older)
 and **N** (newer); the latest line is shown by default. Two switches (added 2026-11-30, not in
@@ -170,24 +220,39 @@ A sheet over the panel, modeled on the reference's word card.
 - Needs at least 4 usable words; otherwise: "Add a few more words first."
 
 ### 2.9 Game menu
-Save / load (slots + autosave; a game resumes from its autosave when opened), game speed, fullscreen, text size, controls, open Settings. The
-window menu has **Yomitan → Settings / Search** (Yomitan's own windows) and **Open GBA folder**.
+Save / load (slots + autosave; a game resumes from its autosave when opened), game speed, fullscreen, text size, controls, open Settings,
+**Back to games**. On PSP the slots are replaced by "Save states are not available for PSP yet. Save
+inside the game." Leaving an NDS, PS1 or PSP game writes its saves and then reloads the window (the
+core can load one game per start), so Home takes a moment longer to appear. The
+window menu has **Yomitan → Settings / Search** (Yomitan's own windows) and **Open games folder**.
 
 ## 3. Controls
 
-| GBA | Keyboard (as in the reference) | Gamepad |
-|---|---|---|
-| D-pad | Arrow keys | D-pad / left stick |
-| A / B | Z / X | South / East |
-| L / R | A / S | LB / RB |
-| Start / Select | Enter / `\` | Start / Back |
-| **Read text** | **Space** | Y |
-| Play line voice | V | — |
-| Older / newer line | B / N | — |
-| Save | Ctrl+S | — |
-| Fast-forward (hold) | Tab | RT |
+Defaults. The key that confirms is the same on every console: **Z** and the pad's South button are
+A on GBA and NDS and ○ on PlayStation and PSP (○ confirms in Japanese games).
 
-Panel keys do not fire while a text field is focused. All bindings are rebindable.
+| Action | Keyboard | Gamepad: GBA | NDS | PS1 / PSP |
+|---|---|---|---|---|
+| D-pad | Arrow keys | D-pad / left stick | same | same |
+| A · ○ | Z | South | South | South |
+| B · ✕ | X | East | East | East |
+| X · △ | D | — | North | North |
+| Y · □ | C | — | West | West |
+| L / R · L1 / R1 | A / S | LB / RB | LB / RB | LB / RB |
+| L2 / R2 (PS1) | Q / W | — | — | none |
+| Start / Select | Enter / `\` | Start / Back | same | same |
+| **Read text** | **Space** | North | LT | LT |
+| Fast-forward (hold) | Tab | RT | RT | RT |
+| **Pause / resume** | **P** | West | Left stick press | Left stick press |
+| Play line voice | V | — | — | — |
+| Older / newer line | B / N | — | — | — |
+| Save | Ctrl+S | — | — | — |
+
+Keyboard keys for the panel actions (Read text, Fast-forward, Pause, voice, older/newer) are the
+same on every console; game buttons and all gamepad buttons are set per console. Giving a panel
+action a key frees that key on every console's buttons. Panel keys do not fire while a text field
+is focused. All bindings are rebindable (Settings → Controls, with a console picker). Analog
+sticks are not mapped; the left stick acts as the D-pad.
 
 ## 4. Learning logic
 
@@ -227,51 +292,37 @@ Short and plain. Errors say what happened and what to do:
 
 | Section | Contents |
 |---|---|
-| Text boxes | Redraw dialogue/speaker boxes, ignore area, presets, **OCR engine**, **Test read**, **Save test frame** (dev), auto-read on/off |
+| Text boxes | Redraw dialogue/speaker boxes, ignore area, presets, **OCR engine**, **Enlarge text before reading** (1× to 4×, kept per console; 1× by default, see `architecture.md` §3.2), **Test read**, **Save test frame** (dev), auto-read on/off |
 | Reading | Furigana, romaji, meanings under words, grammar box, level preset |
 | Words | Hover tip on/off and delay, status defaults, per-game names list, Yomitan on/off, open Yomitan settings |
 | Sentences | Voice. (Google Translate / DeepL link-outs: later) |
 | Flashcards | Daily new cards, context on front, screenshot on back, FSRS target retention |
 | Quiz | Default type / direction / difficulty / source, pop quiz on/off and frequency, sound |
 | Panel | Side (right/left), width, text size |
-| Controls | Keyboard and gamepad bindings |
+| Controls | A **console** picker, then that console's buttons and the panel actions (with **Pause**): keyboard and gamepad. Reset returns that console and the panel keys to their defaults |
 | Game | Autosave interval, speed, pause on read (off by default) |
 | Theme | Light / dark / system |
 | Data | Export / import backup (JSON), clear history, dictionary status and attribution |
 
-## 9. Planned: next update (not built)
+## 9. Still planned (not built)
 
 See [`project_brief.md`](project_brief.md) → *Next update* for scope and open questions.
 
-### 9.1 Pause
-
-- A **Pause / Resume** button in the bottom bar, a key and a pad button (rebindable, listed in
-  Settings → Controls and in the hint row).
-- While paused: a visible "Paused" mark over the game, the same way pause-on-read shows
-  "Paused. Press any game key to go on." today. **Read text** and the whole panel keep working.
-- To decide: whether a game key resumes (as pause-on-read does) or only the pause control does;
-  whether losing window focus pauses.
-
-### 9.2 More consoles
-
-- **Library:** each game shows its console; games of every console in one list.
-- **Play:** the game area follows the console's screen (GBA 240×160, SNES 256×224, NDS two 256×192 screens,
-  PS1 and PSP larger and not always one fixed size). NDS needs a layout for two screens next to
-  the panel, and pointer input on the touch screen.
-- **Mark the text boxes:** drawn on the console's own screen; for NDS, on either screen.
-- **Controls:** per-console button sets and hint rows; analog sticks for PS1 and PSP.
-
-### 9.3 UX revamp
-
-Scope not set. Rough spots noted on 2026-11-30, as inputs:
-
-- The bottom bar wraps onto a second row at the default window size, and the panel header does
-  too since the Furigana and Words switches were added.
-- Notices disappear after 3 seconds (too fast for an error message) and can sit behind a dialog.
-- A game's first start opens "Mark the text boxes" before the game has been seen.
-- Reading one box with several engines adds duplicate lines unless the ▼ arrow is marked as an
-  ignore area; the app does not say so.
-- Buttons use emoji as icons (🔊 ✎ ⧉ 💾 🗑).
+- **SNES:** one more tab on Home, its own buttons and hint row.
+- **NDS layout:** screens side by side, or one screen larger. Today they are always stacked.
+- **Analog sticks** for PS1 and PSP.
+- **Play screen redesign.** Only Home, the Pause button and the "Paused" overlay follow the Figma
+  draft. Rough spots noted on 2026-11-30, as inputs:
+  - The bottom bar wraps onto a second row at the default window size (one more button since
+    Pause), and the panel header does too since the Furigana and Words switches were added.
+  - Notices disappear after 3 seconds (too fast for an error message) and can sit behind a dialog.
+  - A game's first start opens "Mark the text boxes" before the game has been seen (on the new
+    consoles the picture is still black at that moment).
+  - Reading one box with several engines adds duplicate lines unless the ▼ arrow is marked as an
+    ignore area; the app does not say so.
+  - Buttons use emoji as icons (🔊 ✎ ⧉ 💾 🗑).
+  - Home needs the "Press Start 2P" pixel font the draft uses; it is not bundled, so the keycaps
+    and the titles of games never played fall back to the system's monospace font.
 
 The principles in §1 still hold: the game is the lesson, Japanese stays plain selectable text, and
 the visual identity is our own, not the reference's.

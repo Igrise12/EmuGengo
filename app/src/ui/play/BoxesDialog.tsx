@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import type { EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
 import { consoleOf } from '../../consoles/index.ts';
 import { platform } from '../../platform/index.ts';
+import { baseName } from '../../consoles/files.ts';
 import { clampRect, dragRect, regionPresets, toFrame } from './logic.ts';
 
 type Box = keyof Regions;
@@ -198,7 +199,7 @@ export function TestRead({ regions, rom, emu, readNow }: { regions: Regions | nu
     c.getContext('2d')!.putImageData(emu.frame(), 0, 0);
     const png = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
     try {
-      await platform.saveTestFrame(rom.fileName.replace(/\.[^./]+$/, ''), png, truth, regions);
+      await platform.saveTestFrame(baseName(rom.fileName).replace(/\.[^.]+$/, ''), png, truth, regions);
       setSaved('Test frame saved.');
     } catch (e) {
       setSaved(`Could not save the test frame: ${(e as Error).message}`);

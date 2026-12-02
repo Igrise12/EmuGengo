@@ -325,6 +325,17 @@ export function resetControls(s: Settings, id: SystemId): Partial<Settings> {
   return { consoles, keys: { ...defaultSettings.keys }, pad: {} };
 }
 
+/** `consoles` with `code` taken off every button of the consoles other than `except`: a panel key works on all of them. */
+export function freeKey(s: Settings, consoles: Settings['consoles'], code: string, except: SystemId): Settings['consoles'] {
+  const out = { ...consoles };
+  for (const c of CONSOLE_LIST) {
+    if (c.id === except) continue;
+    const taken = Object.entries(consoleSettings(s, c.id).keys).filter(([, k]) => k === code);
+    if (taken.length) out[c.id] = { ...out[c.id], keys: { ...out[c.id]?.keys, ...Object.fromEntries(taken.map(([a]) => [a, ''])) } };
+  }
+  return out;
+}
+
 /** Keyboard and gamepad rebinding for one console. A binding taken by another action is cleared there. */
 function Controls({ rom }: { rom?: RomMeta }) {
   const { settings: s, update } = useSettings();
@@ -347,7 +358,8 @@ function Controls({ rom }: { rom?: RomMeta }) {
         const changed = Object.entries(rebind(all, wait.action, e.code, ''));
         const mine = Object.fromEntries(changed.filter(([a]) => isButton(a)));
         const panel = Object.fromEntries(changed.filter(([a]) => !isButton(a)));
-        update({ keys: { ...s.keys, ...panel }, consoles: withConsole(s, id, { keys: { ...s.consoles[id]?.keys, ...mine } }) });
+        const consoles = withConsole(s, id, { keys: { ...s.consoles[id]?.keys, ...mine } });
+        update({ keys: { ...s.keys, ...panel }, consoles: isButton(wait.action) ? consoles : freeKey(s, consoles, e.code, id) });
       }
       setWait(null);
     };

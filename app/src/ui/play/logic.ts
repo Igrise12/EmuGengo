@@ -21,9 +21,15 @@ export function padMask(p: PadState, pad: Record<string, number>, buttons: reado
   return buttons.reduce((m, b, i) => (padDown(p, pad[b.name]) || stick[b.name] ? m | (1 << i) : m), 0);
 }
 
-/** Largest whole number of device pixels per console pixel that fits the box (at least 1). */
-export function fitScale(boxW: number, boxH: number, dpr: number, size: Size): number {
-  return Math.max(1, Math.floor(Math.min((boxW * dpr) / size.w, (boxH * dpr) / size.h)));
+/**
+ * Device pixels per console pixel that fit the box. `whole` (pixel art): a whole number, at least 1.
+ * Otherwise a whole number when that gives up less than a fifth of the size, else the exact fit,
+ * so a 640×480 picture neither stays small in a large window nor sticks out of a small one.
+ */
+export function fitScale(boxW: number, boxH: number, dpr: number, size: Size, whole = true): number {
+  const fit = Math.min((boxW * dpr) / size.w, (boxH * dpr) / size.h);
+  const n = Math.max(1, Math.floor(fit));
+  return whole || (fit >= 1 && n >= fit * 0.8) ? n : fit;
 }
 
 /** A point in the console's frame space from a pointer position over the drawn screen. */

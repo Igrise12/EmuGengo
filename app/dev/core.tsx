@@ -14,7 +14,8 @@ const out = $('out');
 const dev = {
   emu: null as Retro | null,
   isolated: crossOriginIsolated,
-  async boot(id: SystemId = select.value as SystemId) {
+  /** `sram`: the game's save from an earlier run, to check it comes back. */
+  async boot(id: SystemId = select.value as SystemId, sram?: Uint8Array) {
     const def = CONSOLES[id];
     const picked = [...$<HTMLInputElement>('files').files!];
     // The file that boots goes first; a disc's tracks and the BIOS sit beside it.
@@ -22,7 +23,7 @@ const dev = {
     const files = await Promise.all(picked.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
     const t = performance.now();
     const emu = (await def.createCore(canvas)) as Retro;
-    await emu.loadRom(files);
+    await emu.loadRom(files, sram);
     dev.emu = emu;
     // RetroArch renders at the canvas's CSS size: keep that at the frame size and enlarge with a transform.
     Object.assign(canvas.style, { width: `${def.size.w / devicePixelRatio}px`, height: `${def.size.h / devicePixelRatio}px`, transform: 'scale(2)', transformOrigin: '0 0' });

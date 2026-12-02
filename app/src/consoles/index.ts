@@ -21,7 +21,10 @@ export function consoleSettings(s: Settings, id: SystemId): ConsoleSettings {
   const mine = s.consoles[id] ?? {};
   // Settings saved before 0.3 kept the GBA bindings in the global maps: they still count, under newer changes.
   const old = id === 'gba' ? { keys: pick(s.keys, def.keys), pad: pick(s.pad, def.pad) } : { keys: {}, pad: {} };
-  return { keys: { ...def.keys, ...old.keys, ...mine.keys }, pad: { ...def.pad, ...old.pad, ...mine.pad }, ocrScale: mine.ocrScale ?? def.ocrScale };
+  const pad = { ...def.pad, ...old.pad, ...mine.pad };
+  // Pause is new in 0.3: an old binding on the pad button it defaults to keeps that button.
+  if (mine.pad?.pause === undefined && Object.entries(old.pad).some(([a, b]) => a !== 'pause' && b === def.pad.pause)) pad.pause = -1;
+  return { keys: { ...def.keys, ...old.keys, ...mine.keys }, pad, ocrScale: mine.ocrScale ?? def.ocrScale };
 }
 
 /** The `consoles` value with one console's settings changed, for `update({ consoles })`. */

@@ -62,11 +62,14 @@ export async function clearHistory(db: IDBDatabase) {
 export async function getSettings(db: IDBDatabase): Promise<Settings> {
   const s = ((await req(read(db, STORES.settings).get('settings'))) ?? {}) as Partial<Settings>;
   const d = defaultSettings;
+  const keys = { ...d.keys, ...s.keys };
+  // Pause is new in 0.3: a key the user already gave to something else keeps its job, and Pause starts without one.
+  if (!s.keys?.pause && Object.values(s.keys ?? {}).includes(d.keys.pause)) keys.pause = '';
   return {
     ...d,
     ...s,
     quiz: { ...d.quiz, ...s.quiz },
-    keys: { ...d.keys, ...s.keys },
+    keys,
     pad: { ...d.pad, ...s.pad },
   };
 }

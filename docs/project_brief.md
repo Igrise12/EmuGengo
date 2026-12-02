@@ -168,9 +168,11 @@ app's cross-origin headers.
 ### 2. What 0.3.0 left open on the new consoles
 
 - **PSP save states** do not work with the current PPSSPP build; saving inside the game does.
-- **OCR on the new consoles is unmeasured.** The engines and the preprocessing were tuned on one
-  GBA game. NDS text is pixel text like GBA; PS1 and PSP text is larger and smoother. Collect test
-  frames per console (*Save test frame*) and run `npm run ocr:score`, also with the upscale.
+- **OCR on the new consoles is only spot-checked.** The engines and the preprocessing were tuned
+  on one GBA game. On 6 NDS frames and 2 PSP text screens MeikiOCR read best, and enlarging the
+  text (2×, 3×) never beat 1× (`architecture.md` §3.2). PS1 text is unmeasured. Collect test frames
+  per console (*Save test frame*) and run `npm run ocr:score`. Coloured "thought" text on NDS
+  (light blue) was not found at all.
 - **Analog sticks** are not mapped; the gamepad's left stick acts as the D-pad.
 - **NDS screens** are always stacked; other layouts are not built.
 - Leaving an NDS, PS1 or PSP game reloads the window, because the core can load one game per start.

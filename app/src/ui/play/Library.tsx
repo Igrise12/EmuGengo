@@ -38,6 +38,8 @@ async function metaFor(db: IDBDatabase, known: RomMeta[], system: SystemId, file
   if (stored && !bytes) return stored;
   const info = await CONSOLES[system].info(file, bytes);
   const old = known.find((r) => r.id === info.id);
+  // The same game under another file name (a copy, a rename): one record, not rewritten on every scan.
+  if (old && !bytes) return { ...old, system, fileName: file };
   const rom: RomMeta = old
     ? { ...old, system, fileName: file }
     : { id: info.id, system, fileName: file, title: info.title, addedAt: Date.now(), names: [] };

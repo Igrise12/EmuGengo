@@ -27,6 +27,7 @@ export const gba: ConsoleDef = {
   // The lower 3/10 of the screen: where most GBA games put their dialogue box.
   // Inset from the screen edge: a box frame inside the region is read as stray characters.
   bottomBox: { x: 4, y: 114, w: 232, h: 44 },
+  wholePixels: true,
   reloadOnExit: false,
   states: true,
   createCore: async (canvas) => (await import('../emu/index.ts')).createEmu(canvas),

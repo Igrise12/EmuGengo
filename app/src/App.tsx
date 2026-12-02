@@ -72,9 +72,14 @@ function Root() {
       ) : (
         <Library onPlay={(rom, bytes, fresh) => setGame({ rom, bytes, fresh })} />
       )}
-      <button className="app-version" aria-label={`Version ${version}, what's new`} onClick={() => setNews(true)}>
-        v{version}
-      </button>
+      {game ? (
+        // Not a button while a game runs: a dialog Play does not know about would leave the game running behind it.
+        <small className="app-version">v{version}</small>
+      ) : (
+        <button className="app-version" aria-label={`Version ${version}, what's new`} onClick={() => setNews(true)}>
+          v{version}
+        </button>
+      )}
       {news && <WhatsNew onClose={() => setNews(false)} />}
     </>
   );

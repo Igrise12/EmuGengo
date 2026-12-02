@@ -49,8 +49,8 @@ Full design: [docs/architecture.md](docs/architecture.md) (components, stores, f
   browser fallback so the renderer also runs in a plain browser.
 - **`app/src/consoles/`** — the console registry: one `ConsoleDef` per console (frame size, buttons,
   default keys/pad, file endings, how to find id/title and the files to load, `createCore`). Screens read
-  `consoleOf(rom)` and `consoleSettings(settings, id)`; nothing outside `consoles/` and `emu/` names a
-  console. Per-console user settings live in `settings.consoles[id]` (`keys`, `pad`, `ocrScale`).
+  `consoleOf(rom)` and `consoleSettings(settings, id)`; sizes, buttons and file rules are written nowhere
+  else. Per-console user settings live in `settings.consoles[id]` (`keys`, `pad`, `ocrScale`).
 - **`app/src/emu/`** — `index.ts` is mGBA (GBA); `retro.ts` is the one adapter for the libretro cores
   (DeSmuME, PCSX-ReARMed, PPSSPP: RetroArch wasm built by EmulatorJS, driven directly, GPL). Rules it
   depends on: the canvas keeps the console's size in CSS pixels and is enlarged with a CSS transform

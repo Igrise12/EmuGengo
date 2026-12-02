@@ -70,6 +70,8 @@ export interface ConsoleDef {
   ocrScale: number;
   /** The "Bottom box" preset of Mark the text boxes. */
   bottomBox: Rect;
+  /** Pixel art (GBA): the picture is enlarged by whole numbers only, so it stays sharp. Others fill the space. */
+  wholePixels: boolean;
   /** Leaving the game reloads the window: a libretro core loads one game per page. */
   reloadOnExit: boolean;
   /** False: the core cannot save states (PSP), so there is no autosave and no save slots; the game's own saves still work. */
