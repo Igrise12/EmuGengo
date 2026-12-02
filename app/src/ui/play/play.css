@@ -139,65 +139,6 @@ kbd {
   border-bottom: 1px solid var(--bad);
 }
 
-/* ── Library ── */
-.play-library {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-.play-library-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.play-cards {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
-}
-/* A cartridge: notched top, label window. */
-.play-cart {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px 6px var(--radius) var(--radius);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  clip-path: polygon(0 0, 78% 0, 82% 10px, 100% 10px, 100% 100%, 0 100%);
-}
-.play-cart-label {
-  font: 0.75rem var(--font-pixel);
-  background: linear-gradient(135deg, var(--accent), var(--pos-noun));
-  color: var(--accent-text);
-  border-radius: 4px;
-  padding: 18px 10px;
-  margin-top: 6px;
-  text-align: center;
-  letter-spacing: 1px;
-}
-.play-cart-title {
-  font-size: 1.1rem;
-  margin: 4px 0 0;
-}
-.play-cart-file,
-.play-cart-meta {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: var(--size-small);
-  overflow-wrap: anywhere;
-}
-.play-cart .play-row {
-  margin-top: auto;
-}
-.play-empty {
-  padding: 32px 0;
-}
-
 /* ── Play ── */
 .play {
   display: flex;
@@ -234,6 +175,24 @@ kbd {
 }
 .play-canvas {
   position: absolute;
+  transform-origin: 0 0;
+}
+/* Pause control: the game dimmed under a centred note. */
+.play-pause {
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.play-pause h2 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+}
+.play-pause p {
+  margin: 0;
 }
 .play-paused {
   bottom: 8px;

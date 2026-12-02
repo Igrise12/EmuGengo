@@ -5,10 +5,11 @@ const call = (name) => (...args) => ipcRenderer.invoke(`platform:${name}`, ...ar
 
 contextBridge.exposeInMainWorld('platform', {
   listRoms: call('listRoms'),
+  romSize: call('romSize'),
   readRom: call('readRom'),
   readSave: call('readSave'),
   writeSave: call('writeSave'),
-  openGbaFolder: call('openGbaFolder'),
+  openGamesFolder: call('openGamesFolder'),
   openYomitanSettings: call('openYomitanSettings'),
   ...(process.argv.includes('--app-dev') && { saveTestFrame: call('saveTestFrame') }),
 });

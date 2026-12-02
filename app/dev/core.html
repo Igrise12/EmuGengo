@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Libretro core test</title>
+  </head>
+  <body style="font-family: sans-serif; background: #222; color: #eee">
+    <p>
+      <select id="core"></select>
+      <input id="files" type="file" multiple />
+      <button id="boot">Boot</button>
+      <input id="typing" placeholder="typing here must not reach the game" />
+    </p>
+    <canvas id="screen" style="image-rendering: pixelated; border: 1px solid #555"></canvas>
+    <pre id="out"></pre>
+    <script type="module" src="./core.tsx"></script>
+  </body>
+</html>

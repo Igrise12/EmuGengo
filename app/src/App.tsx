@@ -5,6 +5,7 @@ import { importDict } from './dict/dict.ts';
 import { SettingsProvider, useSettings } from './ui/shared.tsx';
 import { Library } from './ui/play/Library.tsx';
 import { Play } from './ui/play/Play.tsx';
+import { WhatsNew } from './ui/WhatsNew.tsx';
 import './ui/play/play.css';
 
 export function App() {
@@ -21,6 +22,7 @@ function Root() {
   const { settings } = useSettings();
   const [dict, setDict] = useState<DictState>({ done: 0, total: 0 });
   const [game, setGame] = useState<{ rom: RomMeta; bytes?: Uint8Array; fresh?: boolean } | null>(null);
+  const [news, setNews] = useState(false);
 
   useEffect(() => {
     const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -70,7 +72,10 @@ function Root() {
       ) : (
         <Library onPlay={(rom, bytes, fresh) => setGame({ rom, bytes, fresh })} />
       )}
-      <small className="app-version">v{version}</small>
+      <button className="app-version" aria-label={`Version ${version}, what's new`} onClick={() => setNews(true)}>
+        v{version}
+      </button>
+      {news && <WhatsNew onClose={() => setNews(false)} />}
     </>
   );
 }

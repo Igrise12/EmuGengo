@@ -33,6 +33,11 @@
 | Test builds are an **AppImage** called **EmuGengo Testing** that shares the main app's data | 2026-11-30 |
 | Next update: a **pause control**, more consoles, and a **UX revamp** | 2026-11-30 |
 | Consoles for the next update: **SNES, NDS, PS1, PSP** (PS2 and GameCube cannot run inside the app; a captured native emulator would be a separate feature, not planned) | 2026-12-01 |
+| 0.3.0 adds **NDS, PS1 and PSP**; SNES is postponed | 2026-12-03 |
+| Figma scope for 0.3.0: the **Home screen is rebuilt from the draft**; on Play only the **Pause button and the "Paused" overlay** follow it | 2026-12-03 |
+| If the PSP core had been too slow, 0.3.0 would have shipped NDS + PS1 only (not needed: PSP runs at full speed, but **without save states**) | 2026-12-03 |
+| **One games folder** holds `GBA/`, `NDS/`, `PS1/`, `PSP/`, each with its own `saves/`; the PS1 BIOS is in `PS1/BIOS/` | 2026-12-03 |
+| Pause: key **P**, a pad button per console, no pause by itself when the window loses focus | 2026-12-03 |
 
 ## One line
 
@@ -43,11 +48,14 @@ yourself. **Yomitan** works on the panel text from inside the app. No AI model, 
 
 ## Current scope
 
-1. **Desktop shell + Play**: an Electron app that runs a GBA emulator, lists the ROMs in the `GBA/`
-   folder, keeps saves as files, and supports keyboard and gamepad.
+1. **Desktop shell + Play**: an Electron app that runs **GBA, NDS, PS1 and PSP** games, lists the
+   games in the `GBA/`, `NDS/`, `PS1/` and `PSP/` folders on a home screen (last screenshot, the
+   line you stopped on, play time), keeps saves as files, and supports keyboard and gamepad with
+   bindings per console, **pause** and fast-forward. PSP has no save states yet.
 2. **Grab text**: you mark the dialogue box (and optionally the speaker-name box) once per game; the
    app reads it when the text finishes drawing, or when you press **Space**. Three OCR engines can
-   be switched while playing (**OCR** in the play bar).
+   be switched while playing (**OCR** in the play bar), and the text can be **enlarged before
+   reading** (1× to 4×, per console).
 3. **Text panel** beside the game (right by default, can be moved left): each line appears as words
    with furigana over the kanji, and a short dictionary meaning under each word. **Furigana** and
    **Words** switches in the panel header turn the furigana, or the whole word breakdown, off and
@@ -65,7 +73,7 @@ yourself. **Yomitan** works on the panel text from inside the app. No AI model, 
    source, built from your own words.
 9. **Backup**: export and import everything as one JSON file.
 10. **Packaged app**: `npm run dist` builds one AppImage. It uses the same data as the unpackaged
-    app and keeps `GBA/` next to its own file.
+    app and keeps the games folders next to its own file. The version badge opens **What's new**.
 
 Japanese only. The interface and explanations are English.
 
@@ -140,59 +148,42 @@ play (all OCR numbers so far come from 10 provisional smoke frames).
 | **M5 Quiz** | Generator, three question types, direction/difficulty/source, optional pop quiz while playing | A 10-question quiz built from your own cards, with sensible wrong answers |
 | **Done 2026-11-30: OCR engines** | manga-ocr and MeikiOCR inside the app (ONNX, no sidecar), switchable in game; Furigana and Words switches; AppImage build | Measured on the smoke frames: Tesseract 8.4 %, manga-ocr 9.3 %, MeikiOCR 0.9 % characters wrong |
 | **Any time: glyph table** | Per-game exact character matching | Only if MeikiOCR misses the target on your own frames |
-| **Next: Pause** | A pause/resume control (see below) | The game stops and resumes from a button, a key and a pad button |
-| **Next: More consoles** | SNES, then NDS, then PS1, then PSP (see below) | A game of each console boots, saves, and its text is read into the panel |
-| **Next: UX revamp** | Scope to be set with you (see below) | You decide |
+| **Done 2026-12-03: 0.3.0** | NDS, PS1 and PSP (libretro cores behind one adapter, a console registry), Pause, the new Home screen, OCR upscale, the in-app devlog | Measured: every core runs its test games at 60 fps (`tech-stack.md` §11). PSP save states do not work |
+| **Next: SNES** | One more console (see below) | A Super Famicom game boots, saves, and its text is read into the panel |
+| **Next: Play screen redesign** | The rest of the Figma draft (see below) | You decide |
 | **Later: sentence links** | Opt-in "Open in Google Translate / DeepL" buttons | You decide when |
 
 ## Next update (planned)
 
 Nothing in this section is built. Code-level notes are in [`architecture.md`](architecture.md) §9,
-screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack.md`](tech-stack.md) §11.
+screen notes in [`design.md`](design.md) §9, core measurements in [`tech-stack.md`](tech-stack.md) §11.
 
-### 1. Pause the game
+### 1. SNES
 
-- **Today:** the game stops only while a dialog or the menu is open, during a pop quiz, or after a
-  read when *Pause on read* is on. There is no pause control of its own.
-- **Plan:** a **Pause / Resume** button in the play bar, a key and a gamepad button (both
-  rebindable), and a clear "Paused" mark over the game. Reading the text box must still work while
-  paused, so you can stop on a line and study it.
-- **To decide:** the default key and pad button; whether the game pauses by itself when the window
-  loses focus.
+Postponed from 0.3.0. It needs one more libretro core behind the adapter that already runs NDS,
+PS1 and PSP, and one more entry in the console registry. **To check first:** the core's licence
+(Snes9x forbids commercial use, bsnes is GPL-3.0; both from memory) and that it runs under the
+app's cross-origin headers.
 
-### 2. More consoles: SNES, NDS, PS1, PSP
+### 2. What 0.3.0 left open on the new consoles
 
-- **Why it fits:** everything after the game picture (OCR, words, dictionary, cards, quiz) does not
-  care which console drew it. Only the emulator, the screen size, the buttons and the file handling
-  are GBA-specific today.
-- **Order (a recommendation, easiest first):** **SNES first** (Super Famicom: one screen, small
-  files, pixel fonts and a light emulator, so it is the cheapest way to prove the multi-console
-  work), **NDS second** (pixel fonts and small files like GBA; new work is two screens and
-  touch), **PS1 third** (disc images of hundreds of MB, more buttons and analog sticks, often a
-  BIOS file), **PSP last** (the heaviest; its browser build may be too slow, and the fallback is a
-  separate native emulator whose window we capture, a much bigger change).
-- **Approach to test first:** one adapter for *libretro* cores built for the browser, so each new
-  console is a core file, not a new integration. **Not verified:** speed in Electron, and whether
-  the cores work under the cross-origin headers the app needs.
-- **To decide:** the folder layout (keep `GBA/` and add one folder per console, or one `Games/`
-  folder; existing saves must keep working); how the two NDS screens sit beside the panel and
-  which screen holds the text boxes; whether you have BIOS files for PS1.
-- **Constraints:** no BIOS and no games are shipped; cores are bundled with the app, never
-  downloaded while it runs; each core's licence must be checked before it is bundled (the
-  well-known NDS, PS1 and PSP cores are GPL, and Snes9x's licence forbids commercial use; today's
-  mGBA is MPL-2.0).
+- **PSP save states** do not work with the current PPSSPP build; saving inside the game does.
+- **OCR on the new consoles is unmeasured.** The engines and the preprocessing were tuned on one
+  GBA game. NDS text is pixel text like GBA; PS1 and PSP text is larger and smoother. Collect test
+  frames per console (*Save test frame*) and run `npm run ocr:score`, also with the upscale.
+- **Analog sticks** are not mapped; the gamepad's left stick acts as the D-pad.
+- **NDS screens** are always stacked; other layouts are not built.
+- Leaving an NDS, PS1 or PSP game reloads the window, because the core can load one game per start.
 
-### 3. UX revamp
+### 3. Play screen redesign
 
-- **Scope: not set yet.** "Revamp" can mean a new layout, a new look, or fixing rough spots; say
-  which before work starts.
+- 0.3.0 rebuilt the Home screen from the Figma draft and took only the Pause button and the
+  "Paused" overlay from the draft's Play screen. The rest of Play is unchanged.
 - **Rough spots seen on 2026-11-30** (inputs, not a plan): the play bar wraps onto a second row at
   the default window size; the Text tab header wraps too; notices vanish after 3 seconds, too fast
   for an error message, and can be hidden behind an open dialog; the first start of a game opens
   "Mark the text boxes" before you have seen the game; comparing OCR engines adds duplicate lines
   unless the ▼ arrow is marked as an ignore area; buttons use emoji as icons.
-- The pause control and the multi-console library (a console label per game, a second screen for
-  NDS) both change the Play and Library screens, so design them together with the revamp.
 
 ## Success criteria
 
@@ -214,6 +205,10 @@ screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack
   Linux-only; Windows and macOS are out of scope until you ask.
 - **Legal:**
   - mGBA is MPL-2.0; no BIOS shipped; no ROMs shipped.
+  - **The NDS, PS1 and PSP cores are GPL** (DeSmuME, PCSX-ReARMed and PPSSPP are GPL-2.0-or-later;
+    they run inside RetroArch, GPL-3.0-or-later, as built by EmulatorJS, GPL-3.0). They are
+    downloaded by `npm run setup:cores`, not committed; the AppImage contains them. Fine for
+    personal use; if the app is ever shared, they carry GPL obligations like Yomitan.
   - **Yomitan is GPL-3.0.** Fine for personal use. If the app is ever shared, Yomitan's part
     carries GPL obligations (see `yomitan-in-desktop-app.md`). Not legal advice.
   - JMdict and KANJIDIC are © EDRDG, licensed **CC BY-SA 4.0** (confirm against the release's
@@ -224,7 +219,8 @@ screen notes in [`design.md`](design.md) §9, package candidates in [`tech-stack
 - **Language:** Japanese only.
 - **Dictionary quality:** kuromoji's IPADIC is old; character names and game slang are not in
   JMdict, so they show as "name" or "not found".
-- **Size:** Electron adds roughly 100 MB; the OCR models add 143 MB. The AppImage is 270 MB.
+- **Size:** Electron adds roughly 100 MB; the OCR models add 143 MB; the three cores add 50 MB.
+- **Memory:** a PS1 or PSP disc is held in memory while it runs (a 1.76 GB PSP game: about 2.2 GB).
 
 ## Risks
 
@@ -250,7 +246,7 @@ Answered 2026-11-28: first game (Gyakuten Saiban, in `GBA/`), Linux only, JMdict
    name tag, choices, a menu) and type the correct text for each. Everything in M2 is measured on them.
 2. **Characters' names.** Do you want the names list prefilled from the game's main cast, or built as
    you play? (It is a per-game list you can edit.)
-3. **Pause.** Which key and pad button, and should the game pause when the window loses focus?
-4. **Consoles.** Which game do you want to play first on SNES, NDS, PS1 and PSP (they become the test
-   games)? Do you have a PS1 BIOS file? One games folder, or one per console?
-5. **UX revamp.** What bothers you most today, and is it the layout, the look, or both?
+3. **SNES.** Which game do you want to play first (it becomes the test game)?
+4. **Test frames for NDS, PS1 and PSP.** A few frames with their correct text per console, so the
+   OCR engines and the upscale default can be measured.
+5. **Play screen redesign.** What bothers you most today, and is it the layout, the look, or both?

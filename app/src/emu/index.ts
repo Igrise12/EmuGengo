@@ -1,5 +1,5 @@
 import mGBA from '@thenick775/mgba-wasm';
-import type { EmuCore } from '../contracts.ts';
+import type { EmuCore, GameFile } from '../contracts.ts';
 
 // mGBA's own button numbering is the GBA KEYINPUT bit order.
 const KEYS = ['a', 'b', 'select', 'start', 'right', 'left', 'up', 'down', 'r', 'l'];
@@ -34,10 +34,10 @@ export class Emu implements EmuCore {
   ) {}
 
   /** `sram`: the game's existing `.sav`, if any. */
-  async loadRom(bytes: Uint8Array, sram?: Uint8Array | null): Promise<void> {
+  async loadRom(files: GameFile[], sram?: Uint8Array | null): Promise<void> {
     const { FS } = this.m;
     this.m.quitGame();
-    FS.writeFile(ROM, bytes);
+    FS.writeFile(ROM, files[0].bytes);
     if (sram) FS.writeFile(SAV, sram);
     else if (FS.analyzePath(SAV).exists) FS.unlink(SAV);
     // Auto-states would silently restore an old session on load; rewind costs a snapshot per frame.

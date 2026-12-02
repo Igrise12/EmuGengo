@@ -1,15 +1,9 @@
 // Pure helpers for the Play screen: input masks, scaling, region maths, file names, presets.
-import type { Line, Rect, Regions, Settings } from '../../contracts.ts';
+import type { ConsoleDef, Line, Rect, Regions, Settings, Size } from '../../contracts.ts';
 
-export const W = 240;
-export const H = 160;
-
-/** GBA KEYINPUT bit order (bit 0 = A). */
-export const GBA_BUTTONS = ['a', 'b', 'select', 'start', 'right', 'left', 'up', 'down', 'r', 'l'] as const;
-
-/** Bit mask of the GBA buttons whose bound key code is held. */
-export function keyMask(held: ReadonlySet<string>, keys: Record<string, string>): number {
-  return GBA_BUTTONS.reduce((m, b, i) => (held.has(keys[b]) ? m | (1 << i) : m), 0);
+/** Bit mask of the console's buttons whose bound key code is held (bit i = buttons[i]). */
+export function keyMask(held: ReadonlySet<string>, keys: Record<string, string>, buttons: readonly { name: string }[]): number {
+  return buttons.reduce((m, b, i) => (held.has(keys[b.name]) ? m | (1 << i) : m), 0);
 }
 
 export interface PadState {
@@ -21,50 +15,53 @@ export const padDown = (p: PadState, i: number | undefined) =>
   i !== undefined && !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
 
 /** Bit mask from a standard-mapping gamepad: bound buttons plus the left stick as D-pad. */
-export function padMask(p: PadState, pad: Record<string, number>): number {
+export function padMask(p: PadState, pad: Record<string, number>, buttons: readonly { name: string }[]): number {
   const [x = 0, y = 0] = p.axes;
   const stick: Record<string, boolean> = { right: x > 0.5, left: x < -0.5, down: y > 0.5, up: y < -0.5 };
-  return GBA_BUTTONS.reduce((m, b, i) => (padDown(p, pad[b]) || stick[b] ? m | (1 << i) : m), 0);
+  return buttons.reduce((m, b, i) => (padDown(p, pad[b.name]) || stick[b.name] ? m | (1 << i) : m), 0);
 }
 
-/** Largest whole number of device pixels per GBA pixel that fits the box (at least 1). */
-export function fitScale(boxW: number, boxH: number, dpr: number): number {
-  return Math.max(1, Math.floor(Math.min((boxW * dpr) / W, (boxH * dpr) / H)));
+/** Largest whole number of device pixels per console pixel that fits the box (at least 1). */
+export function fitScale(boxW: number, boxH: number, dpr: number, size: Size): number {
+  return Math.max(1, Math.floor(Math.min((boxW * dpr) / size.w, (boxH * dpr) / size.h)));
 }
 
-/** A point in GBA pixel space from a pointer position over the drawn screen. */
-export function toGba(clientX: number, clientY: number, box: { left: number; top: number; width: number; height: number }) {
+/** A point in the console's frame space from a pointer position over the drawn screen. */
+export function toFrame(clientX: number, clientY: number, box: { left: number; top: number; width: number; height: number }, size: Size) {
   const clamp = (v: number, max: number) => Math.min(max, Math.max(0, Math.round(v)));
-  return { x: clamp(((clientX - box.left) / box.width) * W, W), y: clamp(((clientY - box.top) / box.height) * H, H) };
+  return { x: clamp(((clientX - box.left) / box.width) * size.w, size.w), y: clamp(((clientY - box.top) / box.height) * size.h, size.h) };
 }
 
 /** The rectangle between two drag points, at least 1×1 and inside the screen. */
-export function dragRect(a: { x: number; y: number }, b: { x: number; y: number }): Rect {
+export function dragRect(a: { x: number; y: number }, b: { x: number; y: number }, { w: W, h: H }: Size): Rect {
   const x = Math.min(a.x, b.x, W - 1);
   const y = Math.min(a.y, b.y, H - 1);
   return { x, y, w: Math.max(1, Math.min(Math.abs(a.x - b.x), W - x)), h: Math.max(1, Math.min(Math.abs(a.y - b.y), H - y)) };
 }
 
 /** Clamp a typed-in rectangle to the screen. */
-export function clampRect(r: Rect): Rect {
+export function clampRect(r: Rect, { w: W, h: H }: Size): Rect {
   const x = Math.min(W - 1, Math.max(0, Math.round(r.x) || 0));
   const y = Math.min(H - 1, Math.max(0, Math.round(r.y) || 0));
   return { x, y, w: Math.min(W - x, Math.max(1, Math.round(r.w) || 1)), h: Math.min(H - y, Math.max(1, Math.round(r.h) || 1)) };
 }
 
-export const REGION_PRESETS: Record<'bottom' | 'whole', Regions> = {
-  // The lower 3/10 of the screen: where most GBA games put their dialogue box.
+/** The two presets of Mark the text boxes for one console. */
+export const regionPresets = (def: Pick<ConsoleDef, 'size' | 'bottomBox'>): Record<'bottom' | 'whole', Regions> => ({
   // Inset from the screen edge: a box frame inside the region is read as stray characters.
-  bottom: { dialogue: { x: 4, y: 114, w: 232, h: 44 } },
-  whole: { dialogue: { x: 0, y: 0, w: 240, h: 160 } },
-};
+  bottom: { dialogue: def.bottomBox },
+  whole: { dialogue: { x: 0, y: 0, w: def.size.w, h: def.size.h } },
+});
 
-/** `Game.gba` → `Game.sav` / `Game.state1`: the name other emulators use for the battery save. */
-export const saveName = (romFile: string, ext: string) => `${romFile.replace(/\.gba$/i, '')}.${ext}`;
+/** `Game.gba` → `Game.sav` / `Game.state1`, `Disc/Game.cue` → `Game.sav`: saves sit flat in the console's saves/ folder. */
+export const saveName = (romFile: string, ext: string) => `${romFile.split('/').pop()!.replace(/\.[^.]+$/, '')}.${ext}`;
 
 /** Autosave state lives in slot 0; the menu's slots are 1–3. */
 export const AUTOSAVE_SLOT = 0;
 export const SLOTS = [1, 2, 3];
+
+/** Shown in place of save slots and quick save for a console without save states (ConsoleDef.states). */
+export const noStatesNote = (def: Pick<ConsoleDef, 'name'>) => `Save states are not available for ${def.name} yet. Save inside the game.`;
 
 /** False for SRAM that must never replace a save on disk: empty, or every byte the same (erased). */
 export function worthSaving(b: Uint8Array): boolean {

@@ -1,6 +1,7 @@
 // The current game's line history, the shown line, and the reading status.
 import { useEffect, useRef, useState } from 'react';
 import { TextWatcher } from '../../capture/watcher.ts';
+import { consoleOf, consoleSettings } from '../../consoles/index.ts';
 import { OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta } from '../../contracts.ts';
 import { getEngine } from '../../ocr/engines.ts';
 import { readText } from '../../ocr/read.ts';
@@ -47,6 +48,8 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
   // A ref, so switching engines does not recreate the watcher.
   const engineRef = useRef(settings.ocrEngine);
   engineRef.current = settings.ocrEngine;
+  const scaleRef = useRef(1);
+  scaleRef.current = consoleSettings(settings, consoleOf(rom).id).ocrScale;
   /** Set while Read text / Test read runs: its regions, and the line it produced. */
   const forced = useRef<{ regions: Regions; line: Line | null; quiet: boolean } | null>(null);
   const watcher = useRef<TextWatcher | null>(null);
@@ -73,7 +76,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
             started.add(id);
             if (f) setStatus('reading');
             else if (first) setStatus('watching');
-            r = await readText(frame, regions(), engine);
+            r = await readText(frame, regions(), engine, scaleRef.current);
           } while (id !== engineRef.current);
         } catch (err) {
           // Caught here so a failed read never escapes the watcher; the next read asks getEngine again.

@@ -11,22 +11,83 @@ export function bareName(name: unknown): string {
   return name;
 }
 
-const isRom = (name: string) => /\.gba$/i.test(name);
+// Must equal ConsoleDef.name and ConsoleDef.exts in app/src/consoles/ (shell.test.ts checks). `reads`: also readable, never listed.
+export const CONSOLES: Record<string, { folder: string; exts: string[]; reads?: string[] }> = {
+  gba: { folder: 'GBA', exts: ['.gba'] },
+  nds: { folder: 'NDS', exts: ['.nds'] },
+  ps1: { folder: 'PS1', exts: ['.cue'], reads: ['.bin', '.img'] }, // disc tracks, and BIOS files under BIOS/
+  psp: { folder: 'PSP', exts: ['.iso', '.cso'] },
+};
 
-export async function listRoms(gbaDir: string): Promise<{ name: string; size: number }[]> {
-  const entries = await readdir(gbaDir, { withFileTypes: true }).catch(() => []);
-  const roms = entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isRom(e.name));
-  return Promise.all(roms.map(async (e) => ({ name: e.name, size: (await stat(join(gbaDir, e.name))).size })));
+const MAX_READ = 64 * 2 ** 20;
+const endsWith = (name: string, exts: string[]) => exts.some((e) => name.toLowerCase().endsWith(e));
+
+function consoleOf(system: unknown) {
+  if (typeof system !== 'string' || !Object.hasOwn(CONSOLES, system)) throw new Error(`unknown console: ${JSON.stringify(system)}`);
+  return CONSOLES[system];
 }
 
-export async function readRom(gbaDir: string, name: unknown): Promise<Buffer> {
-  if (!isRom(bareName(name))) throw new Error('only .gba files can be read');
-  return readFile(join(gbaDir, name as string));
+/** A name inside a console's folder: `game.nds` or `Some folder/game.cue`, each part a bareName. Throws otherwise. */
+export function relName(name: unknown): string {
+  const parts = typeof name === 'string' ? name.split('/') : [];
+  if (parts.length < 1 || parts.length > 2) throw new Error(`invalid file name: ${JSON.stringify(name)}`);
+  parts.forEach(bareName);
+  return name as string;
 }
 
-export async function readSave(savesDir: string, name: unknown): Promise<Buffer | null> {
+function romPath(gamesDir: string, system: unknown, name: unknown): string {
+  const c = consoleOf(system);
+  if (!endsWith(relName(name), [...c.exts, ...(c.reads ?? [])])) throw new Error(`${c.folder} files of this kind cannot be read`);
+  return join(gamesDir, c.folder, name as string);
+}
+
+/** Games directly in each console's folder and one folder below; `stat` follows symbolic links. */
+export async function listRoms(gamesDir: string): Promise<{ system: string; name: string; size: number }[]> {
+  const out: { system: string; name: string; size: number }[] = [];
+  for (const [system, c] of Object.entries(CONSOLES)) {
+    const visit = async (sub: string) => {
+      for (const name of await readdir(join(gamesDir, c.folder, sub)).catch(() => [])) {
+        const info = await stat(join(gamesDir, c.folder, sub, name)).catch(() => null);
+        if (info?.isFile() && endsWith(name, c.exts)) out.push({ system, name: sub + name, size: info.size });
+        else if (info?.isDirectory() && !sub && !name.startsWith('.') && !/^(saves|bios)$/i.test(name)) await visit(`${name}/`);
+      }
+    };
+    await visit('');
+  }
+  return out;
+}
+
+/** Size in bytes, -1 when the file does not exist. */
+export async function romSize(gamesDir: string, system: unknown, name: unknown): Promise<number> {
+  const info = await stat(romPath(gamesDir, system, name)).catch(() => null);
+  return info?.isFile() ? info.size : -1;
+}
+
+/** `length` bytes from `offset`, fewer at the end of the file. Never the whole file: a disc is up to 1.8 GB. */
+export async function readRom(gamesDir: string, system: unknown, name: unknown, offset: unknown, length: unknown): Promise<Buffer> {
+  const file = romPath(gamesDir, system, name);
+  const ok = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  if (!ok(offset) || !ok(length) || length > MAX_READ) throw new Error('bad read range');
+  const buf = Buffer.alloc(length);
+  const fh = await open(file, 'r');
   try {
-    return await readFile(join(savesDir, bareName(name)));
+    let got = 0;
+    while (got < length) {
+      const { bytesRead } = await fh.read(buf, got, length - got, offset + got);
+      if (!bytesRead) break;
+      got += bytesRead;
+    }
+    return buf.subarray(0, got);
+  } finally {
+    await fh.close();
+  }
+}
+
+const savesDir = (gamesDir: string, system: unknown) => join(gamesDir, consoleOf(system).folder, 'saves');
+
+export async function readSave(gamesDir: string, system: unknown, name: unknown): Promise<Buffer | null> {
+  try {
+    return await readFile(join(savesDir(gamesDir, system), bareName(name)));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw e;
@@ -34,10 +95,11 @@ export async function readSave(savesDir: string, name: unknown): Promise<Buffer 
 }
 
 /** Write a temp file, flush it, then rename over the old save, so a crash never leaves a half-written save. */
-export async function writeSave(savesDir: string, name: unknown, bytes: unknown): Promise<void> {
-  const file = join(savesDir, bareName(name));
+export async function writeSave(gamesDir: string, system: unknown, name: unknown, bytes: unknown): Promise<void> {
+  const dir = savesDir(gamesDir, system);
+  const file = join(dir, bareName(name));
   if (!(bytes instanceof Uint8Array)) throw new Error('save data must be bytes');
-  await mkdir(savesDir, { recursive: true });
+  await mkdir(dir, { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`; // unique: overlapping saves to one slot must not share it
   const fh = await open(tmp, 'w');
   try {

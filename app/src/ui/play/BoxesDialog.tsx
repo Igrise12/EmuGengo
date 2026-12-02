@@ -1,8 +1,9 @@
-// "Mark the text boxes" overlay (design §2.2): drag boxes over the paused game in 240×160 pixel space.
+// "Mark the text boxes" overlay (design §2.2): drag boxes over the paused game in the console's frame space.
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import type { EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
+import { consoleOf } from '../../consoles/index.ts';
 import { platform } from '../../platform/index.ts';
-import { clampRect, dragRect, H, REGION_PRESETS, toGba, W } from './logic.ts';
+import { clampRect, dragRect, regionPresets, toFrame } from './logic.ts';
 
 type Box = keyof Regions;
 type Draft = Partial<Regions>;
@@ -30,12 +31,16 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
   const [active, setActive] = useState<Box>('dialogue');
   const [box, setBox] = useState(() => canvas.getBoundingClientRect());
   const anchor = useRef<{ x: number; y: number } | null>(null);
+  const def = consoleOf(rom);
+  const { w: W, h: H } = def.size;
+  const presets = regionPresets(def);
 
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
+    // The stage, not the canvas: the canvas keeps its CSS size and is enlarged with a transform.
     const ro = new ResizeObserver(() => setBox(canvas.getBoundingClientRect()));
-    ro.observe(canvas);
+    ro.observe(canvas.parentElement ?? canvas);
     return () => {
       ro.disconnect();
       d.close();
@@ -46,10 +51,10 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
 
   const down = (e: PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    anchor.current = toGba(e.clientX, e.clientY, box);
+    anchor.current = toFrame(e.clientX, e.clientY, box, def.size);
   };
   const move = (e: PointerEvent) => {
-    if (anchor.current) set(active, dragRect(anchor.current, toGba(e.clientX, e.clientY, box)));
+    if (anchor.current) set(active, dragRect(anchor.current, toFrame(e.clientX, e.clientY, box, def.size), def.size));
   };
   const up = () => {
     if (!anchor.current) return;
@@ -105,6 +110,7 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
         <p className="play-boxes-ask" aria-live="polite">
           {ask}
         </p>
+        {def.id === 'nds' && <p className="play-dim">The picture holds both screens: the top screen above, the touch screen below.</p>}
 
         <div className="play-row" role="group" aria-label="Box to draw">
           {BOXES.map(({ key, label }) => (
@@ -127,7 +133,7 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
                   max={f === 'x' || f === 'w' ? W : H}
                   value={r?.[f] ?? ''}
                   placeholder="–"
-                  onChange={(e) => set(active, clampRect({ ...(r ?? { x: 0, y: 0, w: W, h: H }), [f]: Number(e.target.value) }))}
+                  onChange={(e) => set(active, clampRect({ ...(r ?? { x: 0, y: 0, w: W, h: H }), [f]: Number(e.target.value) }, def.size))}
                 />
               </label>
             ))}
@@ -141,10 +147,10 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
 
         <div className="play-row">
           <span>Presets:</span>
-          <button className="play-btn" onClick={() => setDraft(REGION_PRESETS.bottom)}>
+          <button className="play-btn" onClick={() => setDraft(presets.bottom)}>
             Bottom box
           </button>
-          <button className="play-btn" onClick={() => setDraft(REGION_PRESETS.whole)}>
+          <button className="play-btn" onClick={() => setDraft(presets.whole)}>
             Whole screen
           </button>
         </div>
@@ -187,11 +193,12 @@ export function TestRead({ regions, rom, emu, readNow }: { regions: Regions | nu
 
   async function saveFrame() {
     if (!emu || !regions || !platform.saveTestFrame) return;
-    const c = new OffscreenCanvas(W, H);
+    const { w, h } = consoleOf(rom).size;
+    const c = new OffscreenCanvas(w, h);
     c.getContext('2d')!.putImageData(emu.frame(), 0, 0);
     const png = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
     try {
-      await platform.saveTestFrame(rom.fileName.replace(/\.gba$/i, ''), png, truth, regions);
+      await platform.saveTestFrame(rom.fileName.replace(/\.[^./]+$/, ''), png, truth, regions);
       setSaved('Test frame saved.');
     } catch (e) {
       setSaved(`Could not save the test frame: ${(e as Error).message}`);

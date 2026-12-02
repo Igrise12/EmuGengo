@@ -1,5 +1,5 @@
 // Character error rate of an OCR engine on test/frames/<game>/NN.png + NN.txt + region.json.
-// usage: node scripts/ocr-score.ts [game=smoke] [engine=tesseract]
+// usage: node scripts/ocr-score.ts [game=smoke] [engine=tesseract] [scale=1]
 // Runs readText(), the same crop + preprocess + engine path the app uses.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -20,8 +20,10 @@ const engines: Record<string, () => OcrEngine & { terminate(): Promise<void> }> 
   meiki: () => new MeikiEngine({ models: join(root, 'app/public/ocr-models') }),
 };
 
-const [game = 'smoke', name = 'tesseract'] = process.argv.slice(2);
+const [game = 'smoke', name = 'tesseract', scaleArg = '1'] = process.argv.slice(2);
 if (!engines[name]) throw new Error(`unknown engine ${name}; known: ${Object.keys(engines).join(', ')}`);
+const scale = Number(scaleArg);
+if (!Number.isInteger(scale) || scale < 1) throw new Error(`scale must be a whole number from 1, not ${scaleArg}`);
 const dir = join(root, 'test/frames', game);
 const regions: Regions = JSON.parse(await readFile(join(dir, 'region.json'), 'utf8'));
 const frames = (await readdir(dir)).filter((f) => /^\d+\.png$/.test(f)).sort();
@@ -33,7 +35,7 @@ for (const f of frames) {
   const ref = (await readFile(join(dir, f.replace('.png', '.txt')), 'utf8')).trim();
   const frame = await decodePng(await readFile(join(dir, f)));
   const t = performance.now();
-  const r = await readText(frame, regions, engine);
+  const r = await readText(frame, regions, engine, scale);
   const took = performance.now() - t;
   if (f !== frames[0]) ms += took; // the first read includes loading the model
   const out = r.found ? r.text : '';
@@ -44,5 +46,5 @@ for (const f of frames) {
   console.log(`${' '.repeat(f.length)}  ref    ${ref.replace(/\s+/g, '')}`);
 }
 await engine.terminate();
-console.log(`\n${game} / ${name}: overall CER ${((edits / length) * 100).toFixed(1)}% over ${frames.length} frames (${length} chars)` +
+console.log(`\n${game} / ${name} / ${scale}×: overall CER ${((edits / length) * 100).toFixed(1)}% over ${frames.length} frames (${length} chars)` +
   (frames.length > 1 ? `, ${(ms / (frames.length - 1)).toFixed(0)} ms per read after the first` : ''));

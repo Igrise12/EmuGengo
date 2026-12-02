@@ -1,6 +1,7 @@
 // Backup (docs/architecture.md §3.10): every store except the dictionary as one JSON document.
 // Dates become {$date: iso} and Blobs {$blob: base64, type} so they survive the round trip.
-import { defaultSettings, OCR_ENGINES } from '../contracts.ts';
+import { CONSOLES } from '../consoles/index.ts';
+import { defaultSettings, OCR_ENGINES, type Size, type SystemId } from '../contracts.ts';
 import { STORES, done, req } from './db.ts';
 
 const FORMAT = 'gba-text-reader-backup';
@@ -70,8 +71,29 @@ const srs = (v: unknown) =>
   [0, 1, 2, 3].includes(v.state as number) &&
   opt(v.last_review, (d) => d instanceof Date);
 
-const rect = (v: unknown) => isObj(v) && all(v, ['x', 'y', 'w', 'h'], (n) => num(n) && (n as number) >= 0 && (n as number) <= 240);
-const regions = (v: unknown) => isObj(v) && rect(v.dialogue) && opt(v.speaker, rect) && opt(v.ignore, rect);
+/** Inside the game's console frame. */
+const rect = (v: unknown, { w, h }: Size) =>
+  isObj(v) && all(v, ['x', 'y', 'w', 'h'], (n) => num(n) && (n as number) >= 0) && (v.x as number) + (v.w as number) <= w && (v.y as number) + (v.h as number) <= h;
+const regions = (v: unknown, size: Size) =>
+  isObj(v) && rect(v.dialogue, size) && opt(v.speaker, (r) => rect(r, size)) && opt(v.ignore, (r) => rect(r, size));
+const known = (id: unknown) => Object.hasOwn(CONSOLES, id as string);
+const int = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const keyMap = (v: unknown) => isObj(v) && Object.values(v).every(str);
+const padMap = (v: unknown) => isObj(v) && Object.values(v).every((b) => int(b, -1, 255));
+/** Per-console settings: only known consoles, and in each only keys, pad and ocrScale. */
+const consoles = (v: unknown) =>
+  isObj(v) &&
+  Object.entries(v).every(
+    ([id, c]) =>
+      known(id) &&
+      isObj(c) &&
+      Object.keys(c).every((k) => ['keys', 'pad', 'ocrScale'].includes(k)) &&
+      opt(c.keys, keyMap) &&
+      opt(c.pad, padMap) &&
+      opt(c.ocrScale, (n) => int(n, 1, 4)),
+  );
+/** A library screenshot. The largest frame (PS1, 640×480) is 1.2 MB before compression, and a video frame barely compresses. */
+const MAX_SHOT = 2 * 2 ** 20;
 /** Numbers a damaged file must not be able to set to something harmful (an autosave every millisecond, say). */
 const sane = (s: Rec) => {
   const within = (v: unknown, min: number, max: number) => v === undefined || ((v as number) >= min && (v as number) <= max);
@@ -86,13 +108,23 @@ const sane = (s: Rec) => {
     within(s.panelWidth, 200, 2000) &&
     within(s.textSize, 0.5, 3) &&
     within(quiz.count, 1, 100) &&
-    within(quiz.popQuizEvery, 1, 1000)
+    within(quiz.popQuizEvery, 1, 1000) &&
+    opt(s.keys, keyMap) &&
+    opt(s.pad, padMap) &&
+    opt(s.consoles, consoles)
   );
 };
 
 const CHECKS: Record<(typeof DATA)[number], (r: Rec) => boolean> = {
   roms: (r) =>
-    all(r, ['id', 'fileName', 'title'], str) && num(r.addedAt) && strs(r.names) && opt(r.lastPlayedAt, num) && opt(r.playMs, num) && opt(r.regions, regions),
+    all(r, ['id', 'fileName', 'title'], str) &&
+    opt(r.system, known) &&
+    num(r.addedAt) &&
+    strs(r.names) &&
+    opt(r.lastPlayedAt, num) &&
+    opt(r.playMs, num) &&
+    opt(r.shot, (b) => b instanceof Blob && b.type === 'image/png' && b.size <= MAX_SHOT) &&
+    opt(r.regions, (g) => regions(g, CONSOLES[(r.system as SystemId | undefined) ?? 'gba'].size)), // after the system check
   history: (r) =>
     all(r, ['id', 'romId', 'text', 'frameHash'], str) &&
     num(r.at) &&

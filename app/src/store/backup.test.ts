@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { expect, test } from 'vitest';
 import type { AnalyzedToken } from '../contracts.ts';
 import { defaultSettings } from '../contracts.ts';
+import { consoleSettings } from '../consoles/index.ts';
 import { addWord } from '../study/cards.ts';
 import { gradeCard } from '../study/srs.ts';
 import { exportBackup, importBackup } from './backup.ts';
@@ -90,4 +91,47 @@ test('a malformed backup throws and leaves existing data untouched', async () =>
     await expect(importBackup(db, text)).rejects.toThrow();
 
   expect(await snapshot(db)).toEqual(before);
+});
+
+test('0.3 data: console frames, per-console settings and the library screenshot', async () => {
+  const db = await seeded('backup-03');
+  const shot = new Blob([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], { type: 'image/png' });
+  const rect = { x: 0, y: 300, w: 100, h: 40 };
+  await putRom(db, { id: 'nds', system: 'nds', fileName: 'game.nds', title: 'DS', addedAt: NOW, names: [], shot, regions: { dialogue: rect } });
+  await saveSettings(db, { ...defaultSettings, consoles: { nds: { ocrScale: 3, pad: { a: -1 } } } });
+  const good = JSON.parse(await exportBackup(db));
+  const nds = good.stores.roms.findIndex((r: { id: string }) => r.id === 'nds');
+
+  const dst = await openDb('backup-03-dst');
+  await importBackup(dst, JSON.stringify(good));
+  const rom = (await listRoms(dst)).find((r) => r.id === 'nds')!;
+  expect(rom.regions!.dialogue).toEqual(rect);
+  expect(rom.shot!.type).toBe('image/png');
+  expect([...new Uint8Array(await rom.shot!.arrayBuffer())]).toEqual([137, 80, 78, 71, 1, 2, 3]);
+  expect(consoleSettings(await getSettings(dst), 'nds').ocrScale).toBe(3);
+
+  const onGba = structuredClone(good);
+  delete onGba.stores.roms[nds].system;
+  const bigScale = structuredClone(good);
+  bigScale.settings.consoles.nds.ocrScale = 50;
+  const unknownConsole = structuredClone(good);
+  unknownConsole.settings.consoles.snes = {};
+  const unknownSystem = structuredClone(good);
+  unknownSystem.stores.roms[nds].system = 'snes';
+  const badPad = structuredClone(good);
+  badPad.settings.consoles.nds.pad.a = 1.5;
+  for (const doc of [onGba, bigScale, unknownConsole, unknownSystem, badPad]) await expect(importBackup(dst, JSON.stringify(doc))).rejects.toThrow();
+});
+
+test('a backup from before 0.3 still imports, with its GBA bindings', async () => {
+  const old = JSON.parse(await exportBackup(await seeded('backup-old')));
+  delete old.settings.consoles;
+  old.settings.keys = { ...old.settings.keys, a: 'KeyK', start: 'Enter' };
+  old.settings.pad = { a: 2, readText: -1 };
+  const db = await openDb('backup-old-dst');
+  await importBackup(db, JSON.stringify(old));
+  const gba = consoleSettings(await getSettings(db), 'gba');
+  expect(gba.keys.a).toBe('KeyK');
+  expect(gba.pad).toMatchObject({ a: 2, readText: -1 });
+  expect((await listRoms(db))[0].system).toBeUndefined();
 });

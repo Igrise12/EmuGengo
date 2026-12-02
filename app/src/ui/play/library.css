@@ -1,0 +1,331 @@
+/* ── Home (Library.tsx). Measured from the Figma draft at 1280×800. ── */
+.home {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.home-info > *,
+.home-info p,
+.home-loading > *,
+.home-alert > *,
+.home-empty > * {
+  margin: 0;
+}
+
+.home-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  min-height: 72px;
+  padding: 12px 40px;
+}
+.home-brand {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.home-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.home-tabs kbd {
+  font-size: 0.5625rem;
+  margin: 0 4px;
+}
+.home-tab {
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.home-tab:hover {
+  color: var(--text);
+}
+.home-tab[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.home-bar-end {
+  margin-left: auto;
+}
+.home-bar-end .play-btn {
+  padding: 8px 14px;
+}
+.home-msg {
+  margin: 0;
+  padding: 0 40px 8px;
+}
+
+/* Selected game: last screen left, details right. */
+.home-game {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 34vw, 440px);
+  gap: 40px;
+  padding: 16px 40px 24px;
+}
+p.home-game {
+  display: block;
+  margin: 0;
+}
+.home-shot {
+  height: 100%;
+  max-width: 720px;
+  max-height: 480px;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.home-shot .study-shot,
+.home-pic .study-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 0;
+}
+/* A game never played has no screenshot: its title stands in for it. */
+.home-noshot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 0.625rem/1.6 var(--font-pixel);
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.home-shot .home-noshot {
+  font-size: 1.25rem;
+  padding: 24px;
+}
+
+.home-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the focus rings of the buttons at its edges. */
+  padding: 4px;
+  margin: -4px;
+}
+.home-console {
+  font-size: var(--size-small);
+  color: var(--text-dim);
+}
+.home-tag {
+  font: 0.625rem var(--font-pixel);
+  color: var(--text);
+  margin-right: 6px;
+}
+.home-title {
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.home-file {
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.home-info .home-label {
+  margin-top: 28px;
+  font-size: var(--size-small);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.home-info .home-line {
+  margin-top: 8px;
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.home-info .home-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 36px;
+  margin-top: 28px;
+}
+.home-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.home-stats dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.home-stats dt {
+  font-size: var(--size-small);
+  color: var(--text-dim);
+}
+.home-actions {
+  margin-top: auto;
+  padding-top: 24px;
+  gap: 12px;
+}
+.home-continue {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.home-over {
+  min-height: 40px;
+}
+.home-remove {
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.home-remove:hover {
+  color: var(--text);
+}
+
+/* Shelf: one row that scrolls sideways; thumbnails keep their console's aspect ratio. */
+.home-shelf {
+  list-style: none;
+  display: flex;
+  gap: 20px;
+  margin: 0;
+  padding: 6px 40px 16px;
+  overflow-x: auto;
+}
+.home-shelf li {
+  flex: none;
+}
+.home-thumb {
+  display: block;
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.home-pic {
+  display: block;
+  height: 104px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.home-thumb[aria-current='true'] .home-pic {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.home-thumb[aria-current='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.home-thumb-title {
+  display: block;
+  /* As wide as the picture, however long the title. */
+  width: 0;
+  min-width: 100%;
+  margin-top: 10px;
+  font-size: var(--size-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  min-height: 48px;
+  /* The right padding leaves the version button (App.tsx) clear. */
+  padding: 8px 88px 8px 40px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+.home-hints kbd {
+  font-size: 0.5625rem;
+  margin-right: 6px;
+}
+.home-note {
+  margin-left: auto;
+}
+
+/* Loading, folder error, first run. */
+.home-loading,
+.home-alert,
+.home-empty {
+  margin: 16px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.home-row {
+  display: flex;
+  gap: 20px;
+}
+.home-skel {
+  width: 156px;
+  height: 104px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+.home-alert {
+  max-width: 600px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius);
+  gap: 10px;
+}
+.home-alert h2 {
+  font-size: 1.05rem;
+}
+.home-empty {
+  max-width: 720px;
+  padding: 48px 36px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.home-empty h2 {
+  font-size: 1.75rem;
+}
+
+/* The version in the corner opens What's new (App.tsx); play.css places it. */
+button.app-version {
+  pointer-events: auto;
+  font-family: inherit;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  cursor: pointer;
+}
+button.app-version:hover {
+  color: var(--text);
+}
+.whats-new h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.whats-new ul {
+  margin: 0;
+  padding-left: 20px;
+}

@@ -1,10 +1,10 @@
 // Game menu (design §2.9): save/load slots and autosave, speed, fullscreen, text size, controls, settings.
 import { useEffect, useState } from 'react';
-import type { RomMeta } from '../../contracts.ts';
-import type { Emu } from '../../emu/index.ts';
+import type { EmuCore, RomMeta } from '../../contracts.ts';
+import { consoleOf } from '../../consoles/index.ts';
 import { platform } from '../../platform/index.ts';
 import { useSettings } from '../shared.tsx';
-import { AUTOSAVE_SLOT, saveName, SLOTS } from './logic.ts';
+import { AUTOSAVE_SLOT, noStatesNote, saveName, SLOTS } from './logic.ts';
 import { Modal } from './Modal.tsx';
 import type { Dialog } from './Play.tsx';
 
@@ -18,11 +18,12 @@ export const TEXT_SIZES: [string, number][] = [
 
 interface Props {
   rom: RomMeta;
-  emu: Emu;
+  emu: EmuCore;
   hints: boolean;
   onHints(on: boolean): void;
   onSaveSlot(slot: number): Promise<void>;
   onNavigate(d: Dialog): void;
+  /** Back to games; reloads the window for a console that needs it (Play). */
   onExit(): void;
   say(msg: string): void;
 }
@@ -31,12 +32,14 @@ export function GameMenu({ rom, emu, hints, onHints, onSaveSlot, onNavigate, onE
   const { settings, update } = useSettings();
   const [states, setStates] = useState<Record<number, Uint8Array | null>>({});
   const close = () => onNavigate(null);
+  const def = consoleOf(rom);
 
-  const loadStates = () =>
-    Promise.all([AUTOSAVE_SLOT, ...SLOTS].map(async (n) => [n, await platform.readSave(saveName(rom.fileName, `state${n}`))] as const)).then(
+  useEffect(() => {
+    if (!def.states) return;
+    void Promise.all([AUTOSAVE_SLOT, ...SLOTS].map(async (n) => [n, await platform.readSave(def.id, saveName(rom.fileName, `state${n}`))] as const)).then(
       (list) => setStates(Object.fromEntries(list)),
     );
-  useEffect(() => void loadStates(), []);
+  }, []);
 
   async function save(n: number) {
     try {
@@ -69,39 +72,43 @@ export function GameMenu({ rom, emu, hints, onHints, onSaveSlot, onNavigate, onE
 
         <fieldset className="play-group">
           <legend>Save and load</legend>
-          <table className="play-slots">
-            <tbody>
-              {SLOTS.map((n) => (
-                <tr key={n}>
-                  <th scope="row">Slot {n}</th>
+          {!def.states ? (
+            <p>{noStatesNote(def)}</p>
+          ) : (
+            <table className="play-slots">
+              <tbody>
+                {SLOTS.map((n) => (
+                  <tr key={n}>
+                    <th scope="row">Slot {n}</th>
+                    <td>
+                      <button className="play-btn" onClick={() => save(n)}>
+                        Save<span className="play-sr"> to slot {n}</span>
+                      </button>
+                    </td>
+                    <td>
+                      <button className="play-btn" disabled={!states[n]} onClick={() => load(n)}>
+                        Load<span className="play-sr"> slot {n}</span>
+                      </button>
+                    </td>
+                    <td className="play-dim">{states[n] ? '' : 'empty'}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">Autosave</th>
+                  <td />
                   <td>
-                    <button className="play-btn" onClick={() => save(n)}>
-                      Save<span className="play-sr"> to slot {n}</span>
+                    <button className="play-btn" disabled={!states[AUTOSAVE_SLOT]} onClick={() => load(AUTOSAVE_SLOT)}>
+                      Load<span className="play-sr"> autosave</span>
                     </button>
                   </td>
-                  <td>
-                    <button className="play-btn" disabled={!states[n]} onClick={() => load(n)}>
-                      Load<span className="play-sr"> slot {n}</span>
-                    </button>
+                  <td className="play-dim">
+                    {states[AUTOSAVE_SLOT] ? '' : 'none yet'}
+                    {settings.autosaveSec ? '' : ' (off)'}
                   </td>
-                  <td className="play-dim">{states[n] ? '' : 'empty'}</td>
                 </tr>
-              ))}
-              <tr>
-                <th scope="row">Autosave</th>
-                <td />
-                <td>
-                  <button className="play-btn" disabled={!states[AUTOSAVE_SLOT]} onClick={() => load(AUTOSAVE_SLOT)}>
-                    Load<span className="play-sr"> autosave</span>
-                  </button>
-                </td>
-                <td className="play-dim">
-                  {states[AUTOSAVE_SLOT] ? '' : 'none yet'}
-                  {settings.autosaveSec ? '' : ' (off)'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          )}
         </fieldset>
 
         <fieldset className="play-group">

@@ -5,6 +5,7 @@
 > were checked on npm and GitHub on 2026-11-28; the lockfile pins exact versions. Evidence for the
 > Yomitan part is in [`yomitan-in-desktop-app.md`](yomitan-in-desktop-app.md).
 > Updated 2026-11-30: OCR engines measured (§6), AppImage packaging, candidates for the next update (§11).
+> Updated 2026-12-03 (0.3.0): NDS, PS1 and PSP cores chosen and measured (§1, §11).
 
 **This machine:** CachyOS on **Wayland**, RTX 4060, Node 26. No GPU is needed by the app. Electron
 downloads its own Chromium (about 100 MB). **Linux only for now.**
@@ -14,10 +15,10 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | Layer | Pick | Why |
 |---|---|---|
 | Language | **TypeScript 7** for everything (main process, preload, renderer, scripts) | One language; every library we need exists and is proven |
-| Desktop shell | **Electron 44.x**, with Node's built-in `http` for a local static server | Chromium, so **Yomitan loads inside the window**; filesystem access for `GBA/` |
+| Desktop shell | **Electron 44.x**, with Node's built-in `http` for a local static server | Chromium, so **Yomitan loads inside the window**; filesystem access for the games folders |
 | Lookup tool | **Yomitan** (unmodified Chrome build, pinned release) loaded as an extension | You already use it; works on the panel text |
 | Renderer | Vite 8 + React 19 | Plain web app inside the shell |
-| Emulator | mGBA WASM (`@thenick775/mgba-wasm`) | Accurate core, save states |
+| Emulator | GBA: mGBA WASM (`@thenick775/mgba-wasm`). NDS, PS1, PSP: libretro cores (DeSmuME, PCSX-ReARMed, PPSSPP) built for the browser by EmulatorJS, behind one adapter of ours | Accurate cores at full speed in the window; one interface (`EmuCore`) for all four |
 | OCR | `tesseract.js` 7 + Japanese data, plus manga-ocr and MeikiOCR on `onnxruntime-web`; switchable in game | Offline once set up; MeikiOCR reads the pixel font best |
 | Tokenizer | `kuromoji` | Words, readings, part of speech, conjugation |
 | Kana | `wanakana` | Katakana → hiragana / romaji |
@@ -26,7 +27,7 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | Flashcards | `ts-fsrs` | FSRS, as in the reference |
 | Quiz | Our own generator | Rule-based distractors |
 | Voice | `speechSynthesis` (`ja-JP`) | No install, no key (needs a Japanese system voice on Linux; to verify) |
-| Storage | ROMs and saves as files in `GBA/`; everything else in IndexedDB | Real files for the game, simple storage for the rest |
+| Storage | Games and saves as files in `GBA/`, `NDS/`, `PS1/`, `PSP/`; everything else in IndexedDB | Real files for the game, simple storage for the rest |
 | Tests | Vitest 5 | OCR scorer, furigana, FSRS wrapper, quiz generator |
 
 ## 1. Packages
@@ -40,6 +41,9 @@ downloads its own Chromium (about 100 MB). **Linux only for now.**
 | `react`, `react-dom` | 19.3.1 | MIT | UI |
 | `typescript` | 7.0.2 | Apache-2.0 | Type checking and compiling the shell |
 | `@thenick775/mgba-wasm` | 2.6.0 | **MPL-2.0** | GBA emulator core |
+| DeSmuME core *(downloaded, not npm)* | EmulatorJS build `4.3.0-pre`, `desmume-thread-wasm.data` | **GPL-2.0-or-later** | NDS emulator core |
+| PCSX-ReARMed core *(downloaded, not npm)* | EmulatorJS build `4.3.0-pre`, `pcsx_rearmed-thread-wasm.data` | **GPL-2.0-or-later** | PS1 emulator core |
+| PPSSPP core + its asset files *(downloaded, not npm)* | EmulatorJS build `4.3.0-pre`, `ppsspp-thread-wasm.data`, `ppsspp-assets.zip` | **GPL-2.0-or-later** | PSP emulator core |
 | `tesseract.js` | 7.0.0 | Apache-2.0 | OCR engine |
 | `@tesseract.js-data/jpn` | 1.0.0 | MIT (as listed on npm) | Japanese OCR data, bundled as an app resource |
 | `onnxruntime-web` | 1.31.0-dev.20260914-8d85527a0 | MIT | Runs the two ONNX OCR engines (WASM, in its own worker) |
@@ -59,6 +63,12 @@ Node's `http` and `fs` in the main process.
 small files, so plain `tsc` is enough.
 **MPL-2.0 note:** mGBA WASM can be used in an app under another licence; modified mGBA files stay
 MPL-2.0 with their source shared.
+**GPL note:** each of the three downloaded cores is RetroArch (GPL-3.0-or-later) linked with one
+libretro core, compiled by the EmulatorJS project (GPL-3.0). `npm run setup:cores` downloads them
+(SHA-256 pinned) into `app/public/cores/`; they are not committed, and the AppImage contains them.
+Fine for personal use; if the AppImage is ever shared, these parts carry GPL obligations, the same
+as Yomitan. Not legal advice. Only the core files are used: EmulatorJS's loader, its interface and
+its storage are not.
 
 ## 2. Yomitan (not an npm package)
 
@@ -174,14 +184,15 @@ npm install
 npm run fetch:yomitan   # pinned Yomitan zip → <userData>/yomitan (checks SHA-256)
 npm run build:dict      # one time: pinned jmdict-simplified JSON → public/dict-data/
 npm run setup:ocr       # Tesseract files → public/tesseract/, OCR models (143 MB download, once) → public/ocr-models/ (build runs it too)
+npm run setup:cores     # NDS, PS1 and PSP cores (50 MB download, once; needs `7z`) → public/cores/ (build runs it too)
 npm run dev             # Vite dev server on the fixed port + Electron window
 npm run build           # renderer → dist/, shell → desktop/dist/
 npm start               # Electron serving dist/ on the fixed port
-npm run ocr:score       # OCR accuracy on test/frames: -- <game> <tesseract|manga-ocr|meiki>
+npm run ocr:score       # OCR accuracy on test/frames: -- <game> <tesseract|manga-ocr|meiki> [upscale 1-4]
 npm test                # Vitest
 npm run dist            # AppImage (electron-builder) → release/
 ```
-Put your ROMs in `GBA/` (git-ignored; never shipped).
+Put your games in `GBA/`, `NDS/`, `PS1/` and `PSP/` (git-ignored; never shipped). A PS1 BIOS from your own console goes in `PS1/BIOS/`.
 
 ## 10. Not used, on purpose
 
@@ -199,21 +210,48 @@ Put your ROMs in `GBA/` (git-ignored; never shipped).
 | Speech-to-text, cloud TTS | Pronunciation check and cloud voices are parked |
 | Accounts, XP, Quest | Not needed |
 
-## 11. Next update: candidates (not chosen, not verified)
+## 11. Console cores: what was chosen and measured (2026-12-03)
 
-For the planned pause control and UX revamp no new package is expected. For more consoles
-(`architecture.md` §9.2), these were found by search on 2026-11-30; **none has been run here**:
+**Chosen:** the libretro cores EmulatorJS compiles for the browser, loaded directly as Emscripten
+modules by our adapter (`app/src/emu/retro.ts`). EmulatorJS's loader, interface and storage are not
+used. mGBA stays on its own package, so GBA saves and states from before 0.3 keep working.
 
-| Candidate | What it is | To check before choosing |
-|---|---|---|
-| libretro cores built for the browser (the RetroArch family) | One common interface for frames, input, saves and save states across consoles | Speed in Electron; loading under COOP/COEP; reading the frame back; each core's licence |
-| Nostalgist.js | A loader for those cores | It fetches cores from a CDN by default; they must be bundled and served locally |
-| EmulatorJS | A loader with its own core builds; its docs list melonDS for NDS, and PSP (PPSSPP) since 4.2.0 | Same CDN default; its PSP core is described as demanding; which PS1 core it offers was not confirmed |
-| melonDS / DeSmuME browser builds | NDS only | Whether a maintained package exists; licence (GPL) |
-| Snes9x / bsnes (libretro cores) | SNES only | Licence: Snes9x is non-commercial, bsnes is GPL-3.0 (both from memory; confirm) |
-| A native emulator beside the app, with its window captured | Fallback for PSP if the browser build is too slow | Breaks "everything in the renderer"; a separate decision |
+**Why build `4.3.0-pre` and not 4.2.3 (the newest on npm):** with 4.2.3 PPSSPP gets no hardware
+renderer (it falls back to software drawing, with broken dialogue text), and every core leaks the
+memory of each save state. `4.3.0-pre` fixes both. It is a pre-release: pinned by SHA-256 in
+`scripts/setup-cores.ts`, so it cannot change under us.
 
-Per console: **SNES** 256×224 (a few games use a 512-wide mode), twelve buttons, `.sfc`/`.smc`
-files of a few MB; **NDS** two 256×192 screens and touch; **PS1** disc images of hundreds of MB and,
-for many games, a BIOS file from your own console; **PSP** 480×272 and the heaviest 3D load.
+Measured in Electron 44 under the app's COOP/COEP headers (`crossOriginIsolated` true), on a
+Ryzen 5 5600, with the user's own games:
+
+| Console | Core | Games tried | Speed | Save state | In-game save |
+|---|---|---|---|---|---|
+| NDS | DeSmuME | Gyakuten Saiban, Dragon Quest VI | 60 fps; boots in under 1 s | 12.6 MB in about 130 ms; loads back | `.dsv` file read back |
+| PS1 | PCSX-ReARMed | Final Fantasy VII, Breath of Fire IV (two-track disc), Tokimeki Memorial | 60 fps | 4.5 MB in about 70 ms | 128 KB memory card read back |
+| PSP | PPSSPP | Final Fantasy IV, Sakura Taisen 1 & 2 (1.76 GB ISO) | 60 fps; the renderer process uses about 2.2 GB of memory with the large ISO | **does not work**: asking the core for a state fails, and a second try froze the page | save folder read back (empty; no real save was made in the test) |
+
+Also checked: the frame keeps the console's fixed size (NDS 256×384 with both screens stacked);
+buttons through `simulate_input`; RetroArch's own keyboard handling switched off, so typing in the
+panel does not reach the game; NDS touch with the mouse; pause and resume; slow motion and
+fast-forward; sound volume; the PS1 BIOS in `PS1/BIOS/` is found by the core.
+
+**What the adapter has to work around** (each is a comment in `retro.ts`):
+- RetroArch resizes its picture to the canvas's CSS size, so the canvas keeps the console's size in
+  CSS pixels and the page enlarges it with a CSS transform.
+- A core can load one game per page, so leaving an NDS, PS1 or PSP game reloads the window.
+- The core plays sound straight into its audio context; the adapter puts a gain node in between
+  for the volume.
+- The core gives no signal when the game saves; the adapter compares the save every 5 seconds.
+- PSP has no save states (see the table). The game's own saves work.
+
+**Not measured:** fast-forward on a 60 Hz display; a PSP save made inside a game and loaded after a
+restart; games other than the ones in the table.
+
+**Not chosen:** Nostalgist.js and EmulatorJS's own loader (both fetch cores from a CDN by default
+and bring their own interface and storage); melonDS (not tried: DeSmuME was tried first
+and passed); a native emulator with its window captured (not needed: PSP runs at full speed).
+
+**Still open: SNES** (postponed). 256×224 (a few games use a 512-wide mode), twelve buttons,
+`.sfc`/`.smc` files. It would be one more libretro core behind the same adapter; Snes9x's licence
+forbids commercial use and bsnes is GPL-3.0 (both from memory; confirm before bundling).
 No BIOS and no games are shipped.

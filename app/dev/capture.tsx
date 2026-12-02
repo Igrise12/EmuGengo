@@ -63,7 +63,7 @@ function Page() {
         watcher: w,
         read,
         setRegions: (r: Regions) => (regions.current = r),
-        loadRom: (bytes: Uint8Array) => emu.loadRom(bytes),
+        loadRom: (bytes: Uint8Array) => emu.loadRom([{ name: 'game.gba', bytes }]),
         framePng: async () => btoa(Array.from(await encodePng(emu.frame()), (b) => String.fromCharCode(b)).join('')),
       },
     });
@@ -79,7 +79,7 @@ function Page() {
       <div>
         <canvas ref={canvas} width={240} height={160} style={{ width: 480, height: 320, imageRendering: 'pixelated' }} />
         <div>
-          <input type="file" accept=".gba" onChange={async (e) => emu?.loadRom(new Uint8Array(await e.target.files![0].arrayBuffer()))} />
+          <input type="file" accept=".gba" onChange={async (e) => emu?.loadRom([{ name: 'game.gba', bytes: new Uint8Array(await e.target.files![0].arrayBuffer()) }])} />
         </div>
         <label>
           <input type="checkbox" onChange={(e) => (e.target.checked ? watcher.current?.start() : watcher.current?.dispose())} /> auto read

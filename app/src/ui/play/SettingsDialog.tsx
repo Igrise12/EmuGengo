@@ -1,12 +1,13 @@
 // Settings dialog (design §8). Flashcards, Quiz and Data come from ui/study/StudySettings.
 import { useEffect, useState, type ReactNode } from 'react';
-import { defaultSettings, OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta, type Settings } from '../../contracts.ts';
+import { CONSOLE_LIST, CONSOLES, consoleOf, consoleSettings, withConsole } from '../../consoles/index.ts';
+import { defaultSettings, OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta, type Settings, type SystemId } from '../../contracts.ts';
 import { platform } from '../../platform/index.ts';
 import { useSettings } from '../shared.tsx';
 import { StudySettings } from '../study/StudySettings.tsx';
 import { TestRead } from './BoxesDialog.tsx';
 import { SPEEDS, TEXT_SIZES } from './GameMenu.tsx';
-import { GBA_BUTTONS, keyLabel, LEVEL_PRESETS, REGION_PRESETS, type LevelPreset } from './logic.ts';
+import { keyLabel, LEVEL_PRESETS, regionPresets, type LevelPreset } from './logic.ts';
 import { Modal } from './Modal.tsx';
 
 const SECTIONS = {
@@ -88,6 +89,8 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
   switch (section) {
     case 'boxes':
       if (!rom || !onRomChange) return needGame;
+      const def = consoleOf(rom);
+      const presets = regionPresets(def);
       return (
         <>
           <Check label="Read the text box automatically" checked={s.autoRead} onChange={(v) => update({ autoRead: v })} />
@@ -100,10 +103,10 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
             <button className="play-btn play-btn-primary" onClick={onMarkBoxes}>
               Mark the text boxes…
             </button>
-            <button className="play-btn" onClick={() => onRomChange({ regions: REGION_PRESETS.bottom })}>
+            <button className="play-btn" onClick={() => onRomChange({ regions: presets.bottom })}>
               Bottom box
             </button>
-            <button className="play-btn" onClick={() => onRomChange({ regions: REGION_PRESETS.whole })}>
+            <button className="play-btn" onClick={() => onRomChange({ regions: presets.whole })}>
               Whole screen
             </button>
             {rom.regions?.ignore && (
@@ -122,6 +125,20 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
               ))}
             </select>
           </label>
+          <label className="play-field">
+            Enlarge text before reading
+            <select
+              value={consoleSettings(s, def.id).ocrScale}
+              onChange={(e) => update({ consoles: withConsole(s, def.id, { ocrScale: Number(e.target.value) }) })}
+            >
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? '1× (off)' : `${n}×`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="play-dim">Small text often reads better enlarged: compare with Test read.</p>
           {readNow && <TestRead regions={rom.regions ?? null} rom={rom} emu={emu ?? null} readNow={readNow} />}
         </>
       );
@@ -206,7 +223,7 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
       );
 
     case 'controls':
-      return <Controls />;
+      return <Controls rom={rom} />;
 
     case 'game':
       return (
@@ -282,30 +299,43 @@ function Voices({ value, onChange }: { value?: string; onChange(v: string | unde
   );
 }
 
-const ACTIONS: [string, string][] = [
-  ['a', 'A'],
-  ['b', 'B'],
-  ['l', 'L'],
-  ['r', 'R'],
-  ['start', 'Start'],
-  ['select', 'Select'],
-  ['up', 'Up'],
-  ['down', 'Down'],
-  ['left', 'Left'],
-  ['right', 'Right'],
+/** Panel actions: keyboard keys for all consoles, gamepad buttons (readText, fastForward, pause) per console. */
+const PANEL: [string, string][] = [
   ['readText', 'Read text'],
   ['fastForward', 'Fast-forward (hold)'],
+  ['pause', 'Pause'],
   ['playVoice', 'Play line voice'],
   ['olderLine', 'Older line'],
   ['newerLine', 'Newer line'],
 ];
-const PAD_ACTIONS = new Set<string>([...GBA_BUTTONS, 'readText', 'fastForward']);
+const PAD_PANEL = new Set(['readText', 'fastForward', 'pause']);
 
-/** Keyboard and gamepad rebinding. A binding taken by another action is cleared there. */
-function Controls() {
+/** `map` with `action` bound to `to`, as only the entries that change: an action that had `to` gets `none`. */
+export function rebind<T>(map: Record<string, T>, action: string, to: T, none: T): Record<string, T> {
+  const next = Object.entries(map).map(([a, v]): [string, T] => [a, a === action ? to : v === to ? none : v]);
+  return Object.fromEntries([...next, [action, to] as [string, T]].filter(([a, v]) => map[a] !== v));
+}
+
+/** Settings with one console's buttons, gamepad map and the panel keys back at their defaults. */
+export function resetControls(s: Settings, id: SystemId): Partial<Settings> {
+  const { keys: _k, pad: _p, ...rest } = s.consoles[id] ?? {};
+  const consoles = { ...s.consoles, [id]: rest };
+  // Settings from before 0.3 keep the GBA bindings in the global maps: consoleSettings() would still apply them.
+  if (id !== 'gba') return { consoles, keys: { ...s.keys, ...defaultSettings.keys } };
+  return { consoles, keys: { ...defaultSettings.keys }, pad: {} };
+}
+
+/** Keyboard and gamepad rebinding for one console. A binding taken by another action is cleared there. */
+function Controls({ rom }: { rom?: RomMeta }) {
   const { settings: s, update } = useSettings();
+  const [id, setId] = useState<SystemId>(rom ? consoleOf(rom).id : 'gba');
   const [wait, setWait] = useState<{ action: string; pad: boolean } | null>(null);
   const [msg, setMsg] = useState('');
+  const def = CONSOLES[id];
+  const own = consoleSettings(s, id);
+  const actions: [string, string][] = [...def.buttons.map((b): [string, string] => [b.name, b.label]), ...PANEL];
+  const isButton = (a: string) => a in def.keys;
+  const keyOf = (a: string) => (isButton(a) ? own.keys[a] : s.keys[a]);
 
   useEffect(() => {
     if (!wait || wait.pad) return;
@@ -313,8 +343,11 @@ function Controls() {
       e.preventDefault();
       e.stopPropagation();
       if (e.code !== 'Escape') {
-        const keys = Object.fromEntries(Object.entries(s.keys).map(([a, c]) => [a, c === e.code ? '' : c]));
-        update({ keys: { ...keys, [wait.action]: e.code } });
+        const all = Object.fromEntries(actions.map(([a]) => [a, keyOf(a) ?? '']));
+        const changed = Object.entries(rebind(all, wait.action, e.code, ''));
+        const mine = Object.fromEntries(changed.filter(([a]) => isButton(a)));
+        const panel = Object.fromEntries(changed.filter(([a]) => !isButton(a)));
+        update({ keys: { ...s.keys, ...panel }, consoles: withConsole(s, id, { keys: { ...s.consoles[id]?.keys, ...mine } }) });
       }
       setWait(null);
     };
@@ -332,9 +365,8 @@ function Controls() {
       const now = pressed().filter((i) => !start.has(i));
       start.forEach((i) => !pressed().includes(i) && start.delete(i));
       if (now.length) {
-        // -1, not a deleted key: getSettings() would bring the default back.
-        const pad = Object.fromEntries(Object.entries(s.pad).map(([a, b]) => [a, b === now[0] ? -1 : b]));
-        update({ pad: { ...pad, [wait.action]: now[0] } });
+        // -1, not a deleted key: consoleSettings() would bring the default back.
+        update({ consoles: withConsole(s, id, { pad: { ...s.consoles[id]?.pad, ...rebind(own.pad, wait.action, now[0], -1) } }) });
         setWait(null);
       } else if (performance.now() > until) {
         setMsg('No gamepad button was pressed.');
@@ -347,7 +379,17 @@ function Controls() {
 
   return (
     <>
-      <p className="play-dim">Choose Change, then press the new key or gamepad button. Esc cancels.</p>
+      <label className="play-field">
+        Console
+        <select value={id} onChange={(e) => (setWait(null), setId(e.target.value as SystemId))}>
+          {CONSOLE_LIST.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.longName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="play-dim">Choose Change, then press the new key or gamepad button. Esc cancels. Panel keys are the same for every console.</p>
       <table className="play-binds">
         <thead>
           <tr>
@@ -357,22 +399,22 @@ function Controls() {
           </tr>
         </thead>
         <tbody>
-          {ACTIONS.map(([a, label]) => (
+          {actions.map(([a, label]) => (
             <tr key={a}>
               <th scope="row">{label}</th>
               <td>
-                <button className="play-btn" onClick={() => setWait({ action: a, pad: false })} aria-label={`${label}: ${keyLabel(s.keys[a])}. Change`}>
-                  {wait?.action === a && !wait.pad ? 'Press a key…' : keyLabel(s.keys[a])}
+                <button className="play-btn" onClick={() => setWait({ action: a, pad: false })} aria-label={`${label}: ${keyLabel(keyOf(a))}. Change`}>
+                  {wait?.action === a && !wait.pad ? 'Press a key…' : keyLabel(keyOf(a))}
                 </button>
               </td>
               <td>
-                {PAD_ACTIONS.has(a) && (
+                {(isButton(a) || PAD_PANEL.has(a)) && (
                   <button
                     className="play-btn"
                     onClick={() => (setMsg(''), setWait({ action: a, pad: true }))}
-                    aria-label={`${label}: gamepad ${s.pad[a] ?? 'none'}. Change`}
+                    aria-label={`${label}: gamepad ${(own.pad[a] ?? -1) < 0 ? 'none' : own.pad[a]}. Change`}
                   >
-                    {wait?.action === a && wait.pad ? 'Press a button…' : (s.pad[a] ?? -1) < 0 ? '—' : `Button ${s.pad[a]}`}
+                    {wait?.action === a && wait.pad ? 'Press a button…' : (own.pad[a] ?? -1) < 0 ? '—' : `Button ${own.pad[a]}`}
                   </button>
                 )}
               </td>
@@ -381,8 +423,8 @@ function Controls() {
         </tbody>
       </table>
       {msg && <p role="status">{msg}</p>}
-      <button className="play-btn" onClick={() => update({ keys: defaultSettings.keys, pad: defaultSettings.pad })}>
-        Reset to defaults
+      <button className="play-btn" onClick={() => update(resetControls(s, id))}>
+        Reset the {def.name} buttons and the panel keys
       </button>
       <p className="play-dim">The left stick also moves the D-pad. Ctrl+S always saves.</p>
     </>

@@ -9,15 +9,30 @@ export const APP_PORT = 38417;
 
 // ── Emulator (§3.1) ──────────────────────────────────────────────────────────────────────────
 
+export type SystemId = 'gba' | 'nds' | 'ps1' | 'psp';
+
+export interface Size {
+  w: number;
+  h: number;
+}
+
+/** One file of a game as the core sees it: the ROM, a disc's cue sheet, one of its tracks, a BIOS. */
+export interface GameFile {
+  name: string;
+  bytes: Uint8Array;
+}
+
 export interface EmuCore {
-  /** `sram` is an existing `.sav` to start from. */
-  loadRom(bytes: Uint8Array, sram?: Uint8Array | null): Promise<void>;
-  /** Bit mask in GBA KEYINPUT order: A, B, Select, Start, Right, Left, Up, Down, R, L (bit 0 = A). */
+  /** `files[0]` boots; the rest sit beside it (a cue's tracks, a BIOS). `sram` is the game's existing save. */
+  loadRom(files: GameFile[], sram?: Uint8Array | null): Promise<void>;
+  /** Bit i = ConsoleDef.buttons[i] (GBA: KEYINPUT order, bit 0 = A). */
   setKeys(mask: number): void;
   pause(): void;
   resume(): void;
   setSpeed(x: number): void;
-  /** Current 240×160 pixels. */
+  /** 0 = silent, 1 = normal. */
+  setVolume(v: number): void;
+  /** Current picture at the console's frame size (ConsoleDef.size). */
   frame(): ImageData;
   readSram(): Uint8Array;
   onSramChange(cb: () => void): void;
@@ -25,16 +40,71 @@ export interface EmuCore {
   loadState(b: Uint8Array): Promise<void>;
 }
 
+// ── Consoles (app/src/consoles/) ─────────────────────────────────────────────────────────────
+
+export interface ConsoleButton {
+  /** Action name in the key and pad maps, e.g. `a`, `circle`, `up`. */
+  name: string;
+  label: string;
+  /** RetroPad id for libretro cores; mGBA ignores it. */
+  id: number;
+}
+
+/** Everything that differs between consoles. One object per console in app/src/consoles/. */
+export interface ConsoleDef {
+  id: SystemId;
+  /** Short name, also the games folder: `GBA`. */
+  name: string;
+  longName: string;
+  /** Lower-case file endings a game of this console has, e.g. `.gba`, `.cue`. */
+  exts: string[];
+  /** Frame and text-box pixel space. NDS: both screens, stacked. */
+  size: Size;
+  /** In setKeys bit order. */
+  buttons: ConsoleButton[];
+  /** Default keyboard codes for the buttons. */
+  keys: Record<string, string>;
+  /** Default gamepad buttons: the console's buttons plus readText, fastForward and pause. -1 = none. */
+  pad: Record<string, number>;
+  /** Default OCR upscale (ConsoleSettings.ocrScale). */
+  ocrScale: number;
+  /** The "Bottom box" preset of Mark the text boxes. */
+  bottomBox: Rect;
+  /** Leaving the game reloads the window: a libretro core loads one game per page. */
+  reloadOnExit: boolean;
+  /** False: the core cannot save states (PSP), so there is no autosave and no save slots; the game's own saves still work. */
+  states: boolean;
+  createCore(canvas: HTMLCanvasElement): Promise<EmuCore>;
+  /** Id and title without reading a whole disc image. `bytes`: a file picked with Open file. */
+  info(name: string, bytes?: Uint8Array): Promise<{ id: string; title: string }>;
+  /** The files loadRom needs, the booting one first. */
+  files(name: string, bytes?: Uint8Array): Promise<GameFile[]>;
+}
+
+/** What the user can set per console. Read through consoleSettings() in app/src/consoles/. */
+export interface ConsoleSettings {
+  /** Button name → KeyboardEvent.code. */
+  keys: Record<string, string>;
+  /** Button name, readText, fastForward or pause → Gamepad button index; -1 = none. */
+  pad: Record<string, number>;
+  /** How many times the text box is enlarged before OCR, 1–4. */
+  ocrScale: number;
+}
+
 // ── Desktop shell bridge: window.platform (§0) ───────────────────────────────────────────────
 
 export interface Platform {
-  /** `.gba` files in the GBA/ folder. */
-  listRoms(): Promise<{ name: string; size: number }[]>;
-  readRom(name: string): Promise<Uint8Array>;
-  /** A file in GBA/saves/ (e.g. `<rom>.sav`, `<rom>.state1`); null when it does not exist. */
-  readSave(name: string): Promise<Uint8Array | null>;
-  writeSave(name: string, bytes: Uint8Array): Promise<void>;
-  openGbaFolder(): Promise<void>;
+  /** Games in GBA/, NDS/, PS1/ and PSP/ and one folder below them; `name` is relative to the console's folder. */
+  listRoms(): Promise<{ system: SystemId; name: string; size: number }[]>;
+  /** Size in bytes of a game, a disc track or a BIOS file (`BIOS/SCPH1001.BIN`); -1 when it does not exist. */
+  romSize(system: SystemId, name: string): Promise<number>;
+  /** Up to `length` bytes (at most 64 MiB a call) from `offset`: disc images do not fit in one message. */
+  readRom(system: SystemId, name: string, offset: number, length: number): Promise<Uint8Array>;
+  /** A file in the console's saves/ folder (e.g. `<rom>.sav`, `<rom>.state1`); null when it does not exist. */
+  readSave(system: SystemId, name: string): Promise<Uint8Array | null>;
+  writeSave(system: SystemId, name: string, bytes: Uint8Array): Promise<void>;
+  /** The folder that holds GBA/, NDS/, PS1/ and PSP/. */
+  openGamesFolder(): Promise<void>;
   /** Opens Yomitan's own settings window. Absent in the browser fallback. */
   openYomitanSettings?(): Promise<void>;
   /** Dev builds only: writes NN.png, NN.txt and region.json into test/frames/<game>/. */
@@ -43,7 +113,7 @@ export interface Platform {
 
 // ── Capture and OCR (§3.2, §3.3) ─────────────────────────────────────────────────────────────
 
-/** A rectangle in 240×160 GBA pixel space. */
+/** A rectangle in the console's frame space (ConsoleDef.size). */
 export interface Rect {
   x: number;
   y: number;
@@ -210,11 +280,16 @@ export interface ReviewLog {
 // ── Stored records (§3.10) ───────────────────────────────────────────────────────────────────
 
 export interface RomMeta {
-  /** SHA-1 of the file. */
+  /** GBA: SHA-1 of the file. Other consoles: SHA-1 of its first MiB (a cue: of its first track), `-`, its size. */
   id: string;
+  /** Missing = 'gba' (records from before 0.3). */
+  system?: SystemId;
+  /** Relative to the console's folder. */
   fileName: string;
-  /** From the ROM header. */
+  /** From the ROM header where the console has one, else from the file name. */
   title: string;
+  /** PNG of the game's last frame, shown in the library. */
+  shot?: Blob;
   addedAt: number;
   lastPlayedAt?: number;
   /** Time the game has been running (not paused), in milliseconds. */
@@ -263,17 +338,19 @@ export interface Settings {
   panelWidth: number;
   /** Panel text scale, 1 = default. */
   textSize: number;
-  /** Action name → KeyboardEvent.code. */
+  /** Panel action → KeyboardEvent.code: readText, fastForward, pause, playVoice, olderLine, newerLine. Settings saved before 0.3 also hold the GBA buttons here. */
   keys: Record<string, string>;
-  /** Action name → Gamepad button index. */
+  /** Settings saved before 0.3 only: the GBA gamepad map. */
   pad: Record<string, number>;
+  /** What the user changed per console; read through consoleSettings(). */
+  consoles: Partial<Record<SystemId, Partial<ConsoleSettings>>>;
   autosaveSec: number;
   speed: number;
   pauseOnRead: boolean;
   theme: 'light' | 'dark' | 'system';
 }
 
-/** Key and pad defaults follow docs/design.md §3. */
+/** Panel key defaults follow docs/design.md §3; the consoles' own defaults are in app/src/consoles/. */
 export const defaultSettings: Settings = {
   autoRead: true,
   ocrEngine: 'tesseract',
@@ -303,36 +380,15 @@ export const defaultSettings: Settings = {
   panelWidth: 420,
   textSize: 1,
   keys: {
-    a: 'KeyZ',
-    b: 'KeyX',
-    l: 'KeyA',
-    r: 'KeyS',
-    start: 'Enter',
-    select: 'Backslash',
-    up: 'ArrowUp',
-    down: 'ArrowDown',
-    left: 'ArrowLeft',
-    right: 'ArrowRight',
     readText: 'Space',
     playVoice: 'KeyV',
     olderLine: 'KeyB',
     newerLine: 'KeyN',
     fastForward: 'Tab',
+    pause: 'KeyP',
   },
-  pad: {
-    a: 0,
-    b: 1,
-    readText: 3,
-    l: 4,
-    r: 5,
-    fastForward: 7,
-    select: 8,
-    start: 9,
-    up: 12,
-    down: 13,
-    left: 14,
-    right: 15,
-  },
+  pad: {},
+  consoles: {},
   autosaveSec: 30,
   speed: 1,
   pauseOnRead: false,

@@ -7,20 +7,24 @@
 > The Rust/Tauri architecture is kept in [`later/rust-tauri/`](later/rust-tauri/); the earlier
 > LLM-era architecture is in [`later/architecture.md`](later/architecture.md).
 > Updated 2026-11-30: three OCR engines (§3.3), packaging (§0), and the planned next update (§9).
+> Updated 2026-12-03 (0.3.0): four consoles behind a console registry (§3.1), games folders (§0, §3.10),
+> pause, OCR upscale (§3.2); what is still planned is in §9.
 
 **A desktop app.** An Electron shell hosts a web renderer (React). The emulator, OCR, tokenizer,
-dictionary, flashcards and quiz all run in the renderer, in TypeScript. The shell adds the `GBA/`
-ROM folder, save files, a fixed local address, and **Yomitan** as a loaded extension. There is no
+dictionary, flashcards and quiz all run in the renderer, in TypeScript. The shell adds the games
+folders (`GBA/`, `NDS/`, `PS1/`, `PSP/`), save files, a fixed local address, and **Yomitan** as a
+loaded extension. There is no
 backend of our own and no network use.
 
 ## 0. Desktop shell (`desktop/`)
 
 | Piece | Job |
 |---|---|
-| `main.ts` | Single-instance lock; window; menu (Yomitan → Settings / Search, Open GBA folder); loads Yomitan; IPC handlers for ROMs and saves. Pins `userData` to `~/.config/gba-text-reader` so every build shares one profile (an explicit `--user-data-dir` still wins, for tests). GBA folder: `GBA_DIR` if set, else next to the AppImage file when packaged, else the project's `GBA/` |
+| `main.ts` | Single-instance lock; window; menu (Yomitan → Settings / Search, Open games folder); loads Yomitan; IPC handlers for games and saves. Pins `userData` to `~/.config/gba-text-reader` so every build shares one profile (an explicit `--user-data-dir` still wins, for tests). Games folder (it holds `GBA/`, `NDS/`, `PS1/`, `PSP/`): `GAMES_DIR` if set, else the folder of the AppImage file when packaged, else the project folder |
+| `files.ts` | The disk side of `window.platform`. Every name comes from the page and is checked: a console id, then a name of at most two parts (`Game.nds`, `Folder/Game.cue`), each a bare file name, with an ending that console may read. Games are listed from each console's folder and one folder below it (not `saves/` or `BIOS/`). A game is read in ranges of at most 64 MiB, because a disc image does not fit in one message |
 | `serve.ts` | Static server (Node `http`) on a **fixed port** on `127.0.0.1`, serving the renderer. Yomitan's content scripts only match `http(s)://` and `file://`, and a fixed origin keeps IndexedDB between runs. Sends COOP/COEP only if the emulator needs them (untested against Yomitan's popup; see the Yomitan doc) |
 | `yomitan-shim.cjs` | Preload that adds the missing `chrome.permissions` (frames and service workers) |
-| `preload.cjs` | `contextBridge` exposing a small `window.platform` to the renderer: `listRoms()`, `readRom(name)`, `readSave(name)`, `writeSave(name, bytes)`, `openGbaFolder()`, and in dev builds `saveTestFrame(game, png, text)` (writes to `test/frames/`) |
+| `preload.cjs` | `contextBridge` exposing a small `window.platform` to the renderer: `listRoms()`, `romSize(system, name)`, `readRom(system, name, offset, length)`, `readSave(system, name)`, `writeSave(system, name, bytes)`, `openGamesFolder()`, and in dev builds `saveTestFrame(game, png, text)` (writes to `test/frames/`) |
 | `scripts/fetch-yomitan.ts` | Pinned Yomitan release → `<userData>/yomitan` (SHA-256 checked, licence kept, not committed) |
 | `package.json` `build` + `before-build.cjs` | `npm run dist` → one AppImage in `release/` (electron-builder). The app name comes from `productName`; `desktopName` is the window's desktop id. `before-build.cjs` stops electron-builder from copying `node_modules`: the renderer is already bundled and the shell needs only Electron |
 
@@ -46,7 +50,7 @@ Observed from emulingo.com's client code (`../bundles/`) and screenshots:
 ## 2. System overview
 
 ```
-GBA/*.gba ─▶ mGBA WASM ─▶ <canvas 240×160>
+game file ─▶ the console's core ─▶ <canvas at the console's size>   (GBA 240×160 · NDS 256×384 · PS1 640×480 · PSP 480×272)
                               │ every ~100 ms: read the marked boxes
                        ┌──────▼───────┐  settled and new?
                        │ TextWatcher  │───────────────┐
@@ -60,7 +64,7 @@ GBA/*.gba ─▶ mGBA WASM ─▶ <canvas 240×160>
   │            sentence tools          ── add card ──▶ Vocab store            │
   │ Flashcards tab ◀── FSRS (ts-fsrs) ◀── Vocab store ──▶ Quiz generator     │
   └───────────────────────────────────────────────────────────────────────────┘
-  Files: GBA/*.gba, GBA/saves/ · IndexedDB: roms (metadata), history, vocab, reviewLog,
+  Files: GBA/ NDS/ PS1/ PSP/ with saves/ in each · IndexedDB: roms (metadata), history, vocab, reviewLog,
          settings, dict, (glyphs)
   Yomitan (loaded extension): Shift+hover on any panel word → its popup
   Browser speechSynthesis (ja-JP): play word / line / listening questions
@@ -68,27 +72,76 @@ GBA/*.gba ─▶ mGBA WASM ─▶ <canvas 240×160>
 
 ## 3. Components
 
-### 3.1 Emulator (`app/src/emu/`)
+### 3.1 Consoles and emulator cores (`app/src/consoles/`, `app/src/emu/`)
+
+**The console registry.** Everything that differs between consoles is one `ConsoleDef` object per
+file in `app/src/consoles/` (`gba.ts`, `nds.ts`, `ps1.ts`, `psp.ts`; `index.ts` exports `CONSOLES`,
+`consoleOf(rom)`, `consoleSettings(settings, id)`):
+
+| Field | Use |
+|---|---|
+| `id`, `name`, `longName`, `exts` | `gba` / `GBA` (also the folder name) / `Game Boy Advance` / `.gba` |
+| `size` | The frame and the text-box pixel space. Fixed per console: GBA 240×160, NDS 256×384 (both screens, top above bottom, so a text box can be on either screen), PS1 640×480 (the core scales every video mode to it), PSP 480×272 |
+| `buttons` | The console's buttons in `setKeys` bit order, with labels for the UI |
+| `keys`, `pad`, `ocrScale`, `bottomBox` | Defaults: keyboard, gamepad, OCR upscale, the "Bottom box" preset |
+| `states` | False for PSP: the core cannot save states, so there is no autosave and no save slots |
+| `reloadOnExit` | True for the libretro cores: one game per page, so leaving the game reloads the window |
+| `createCore(canvas)` | Loads the core (a lazy import, so a console's code loads on first use) |
+| `info(name)` | Id and title without reading a whole disc: GBA hashes the file (as before 0.3, so old cards and history stay linked); the others hash the first MiB and add the size. NDS reads the title from its header; PS1 and PSP use the file name |
+| `files(name)` | The files the core needs: the ROM; for PS1 the `.cue`, every track it names, and the first BIOS found in `PS1/BIOS/` |
+
+Screens read the running game's console (`consoleOf(rom)`); nothing outside `consoles/` and `emu/`
+names a console. Adding a console is one new file there plus its entry in `desktop/files.ts`.
+
+**Settings per console:** `settings.consoles[id] = { keys, pad, ocrScale }` holds only what the
+user changed; `consoleSettings()` lays it over the defaults. Bindings saved before 0.3 (GBA buttons
+in the global `settings.keys` / `settings.pad`) are still read for GBA. Keyboard keys for panel
+actions (Read text, Pause, Fast-forward, …) are global; gamepad buttons, including those three,
+are per console because the pads differ.
+
 ```ts
 interface EmuCore {
-  loadRom(bytes: Uint8Array): Promise<void>;
-  setKeys(mask: number): void;              // A,B,Select,Start,→,←,↑,↓,R,L
-  pause(): void; resume(): void; setSpeed(x: number): void;
-  frame(): ImageData;                        // current 240×160 pixels
+  loadRom(files: GameFile[], sram?: Uint8Array | null): Promise<void>; // files[0] boots
+  setKeys(mask: number): void;              // bit i = ConsoleDef.buttons[i]
+  pause(): void; resume(): void; setSpeed(x: number): void; setVolume(v: number): void;
+  frame(): ImageData;                        // current picture at ConsoleDef.size
   readSram(): Uint8Array; onSramChange(cb: () => void): void;
   saveState(): Promise<Uint8Array>; loadState(b: Uint8Array): Promise<void>;
 }
 ```
-Default `@thenick775/mgba-wasm`. ROM bytes come from `platform.readRom`; SRAM and states are
-written back with `platform.writeSave`. **Verify in M0:** how to read pixels back from its canvas
-(WebGL needs `preserveDrawingBuffer` or a frame-buffer API), and whether it needs cross-origin
-isolation headers. In Electron we serve the page ourselves, so we can send them, but test that they
-do not break Yomitan's popup.
-**Upgrade path (only if WASM is too slow):** native mGBA via its libretro core and the `retro-rs`
-crate as a sidecar (see `later/rust-tauri/`).
+
+Two implementations:
+- **`emu/index.ts`: mGBA** (`@thenick775/mgba-wasm`) for GBA. One emulator for the app's lifetime;
+  `loadRom` swaps games in place.
+- **`emu/retro.ts`: the libretro adapter** for NDS (DeSmuME), PS1 (PCSX-ReARMed) and PSP (PPSSPP).
+  Each core is RetroArch compiled to WebAssembly with one libretro core, as built by EmulatorJS
+  (`npm run setup:cores` puts them in `app/public/cores/`; `tech-stack.md` §11 has the measurements).
+  The adapter loads the core's Emscripten module itself and calls its exported functions: buttons
+  (`simulate_input`), main loop on/off (pause), fast-forward and slow motion, save state, and the
+  Emscripten file system for the game's files and saves. What it has to work around:
+  - RetroArch sets its picture to the canvas's **CSS size**, so the canvas keeps the console's size
+    in CSS pixels and `Play.tsx` enlarges it with a CSS transform. Any other CSS size would change
+    the frame and break the text-box coordinates.
+  - Both cores get a `webgl2` context created first with `preserveDrawingBuffer`, so `frame()` can
+    copy the canvas at any time, also while paused.
+  - RetroArch's keyboard handling is switched off, or it would take every key typed in the panel.
+  - NDS touch: mouse events on the canvas are re-sent with their position scaled back to console
+    pixels (the core reads positions in unscaled canvas pixels).
+  - Sound goes straight to the core's audio context; the adapter puts a gain node in between.
+  - The game's own save: a file (`.dsv`, `.srm`) or, for PSP, a folder packed into one blob. The
+    core does not say when it changes, so the adapter compares it every 5 seconds.
+  - A whole disc image is written into the core's in-memory file system (no second copy is kept).
+
+Game bytes come from `platform.readRom` in ranges (`consoles/files.ts`); the game's save and the
+save states are written back with `platform.writeSave`.
+
+**Pause** is one more reason in `Play.tsx`'s `halted` value (next to an open dialog and
+pause-on-read): a play-bar button, the key in `settings.keys.pause` (default `P`) and the pad
+button in the console's `pad.pause`. Only those resume the game. Reading the text box works while
+paused, because `frame()` does.
 
 ### 3.2 Text boxes (`app/src/capture/`)
-- **Regions** per ROM, in 240×160 pixel space: `dialogue` (required), `speaker` (optional name tag,
+- **Regions** per game, in the console's frame space (`ConsoleDef.size`): `dialogue` (required), `speaker` (optional name tag,
   as in the reference), plus a "whole screen" preset for menus. An optional `ignore` rectangle masks
   the blinking ▼ arrow.
 - **TextWatcher** (every ~100 ms): hash each region's text mask; when the hash is unchanged for
@@ -102,9 +155,12 @@ crate as a sidecar (see `later/rust-tauri/`).
   Drop-shadowed text (FF6, SMT2: light glyph, dark shadow one pixel right and down) takes the class
   that sits up-left of the other; before 2026-12-01 the shadow was taken and these games read nothing.
   To be re-tuned on the user's test frames.
+  **Upscale:** Settings → Text boxes → *Enlarge text before reading* (1× to 4×, per console,
+  `ConsoleSettings.ocrScale`) is passed from `useReader` through `readText` to `preprocess`. The
+  default is 1× for every console: the only measurement so far is the GBA one above.
 - A read produces a **Line** `{ id, romId, at, speaker?, text, frameHash, image? }`; the frame crop
   is kept as a small PNG blob so cards can show the original screen.
-- **Test frames (dev tool):** Settings → Text boxes → *Save test frame* stores the full 240×160
+- **Test frames (dev tool):** Settings → Text boxes → *Save test frame* stores the full
   frame, your regions and the correct text you type into `test/frames/<game>/`. 20–30 of these from
   Gyakuten Saiban are what the OCR score runs on.
 
@@ -227,7 +283,7 @@ IndexedDB through a small wrapper of our own (or `idb-keyval`), at the fixed ori
 
 | Store | Key | Value |
 |---|---|---|
-| `roms` | SHA-1 of the file | file name, title, addedAt, lastPlayedAt, playMs, `regions[]`, `names[]` (metadata only; ROM bytes stay in `GBA/`) |
+| `roms` | GBA: SHA-1 of the file. Other consoles: SHA-1 of the first MiB (a disc: of its first track) + `-` + size | `system` (missing = GBA), file name (relative to the console's folder), title, addedAt, lastPlayedAt, playMs, `regions[]`, `names[]`, `shot` (PNG of the last frame, for the home screen). Game bytes stay in the games folders |
 | `history` | `romId/at` | Line (see §3.2); keep the last ~500 per ROM |
 | `vocab` | `id` (indexes: `nextReviewAt`, `term`, `romId`) | Card |
 | `reviewLog` | `id` | cardId, at, grade, durationMs, state before/after (stats and undo) |
@@ -235,9 +291,12 @@ IndexedDB through a small wrapper of our own (or `idb-keyval`), at the fixed ori
 | `dict` | entry id / kanji literal | JMdict and KANJIDIC data, plus lookup indexes |
 | `glyphs` *(optional)* | `romId/cellHash` | character |
 
-**Files:** ROMs are `GBA/*.gba`. SRAM saves are `GBA/saves/<rom>.sav` (a plain file other emulators
-can read); save states are `GBA/saves/<rom>.state<N>`. All are read and written through
-`window.platform`.
+**Files:** games are in `GBA/`, `NDS/`, `PS1/`, `PSP/` (directly, or one folder below; a PlayStation
+game is its `.cue` with the `.bin` tracks beside it). Each console folder has its own `saves/`:
+the game's own save is `<game>.sav` and save states are `<game>.state<N>` (0 = autosave, 1–3 =
+slots), named after the game file without its folder and ending. For GBA the `.sav` is the plain
+battery save other emulators read; for NDS it is DeSmuME's `.dsv` content, for PS1 a memory card
+image, for PSP the packed save folder. All are read and written through `window.platform`.
 
 **Backup:** Settings → Data exports every store except `dict` as one JSON file and imports it back.
 This protects against losing IndexedDB if the local address ever changes. Flashcards exist only
@@ -266,18 +325,21 @@ The app makes no network requests in any flow.
 desktop/                   Electron shell: main.ts, serve.ts, preload.cjs, yomitan-shim.cjs,
                            scripts/fetch-yomitan.ts
 app/                       Vite + React + TypeScript (the renderer)
-  src/emu/ capture/ ocr/ nlp/ dict/ study/ voice/ store/ platform/ ui/
+  src/consoles/ emu/ capture/ ocr/ nlp/ dict/ study/ voice/ store/ platform/ ui/
+  src/devlog.ts            what changed per version (the "What's new" dialog)
   src/nlp/grammar/grammar-rules.json
   public/dict/             kuromoji dictionary files
   public/dict-data/        built JMdict/KANJIDIC index files + licence notice
   public/tesseract/        worker, core, jpn data (bundled)
   public/ocr-models/       manga-ocr and MeikiOCR models (downloaded by setup:ocr, not committed)
-  dev/                     manual test pages (capture, panel, study, ocr-manga, ocr-meiki)
+  public/cores/            NDS, PS1 and PSP cores (downloaded by setup:cores, not committed)
+  dev/                     manual test pages (capture, core, panel, study, ocr-manga, ocr-meiki)
 scripts/build-dict.ts      jmdict-simplified JSON → compact index files
 scripts/setup-ocr.ts       Tesseract files + pinned OCR models → app/public/
+scripts/setup-cores.ts     pinned NDS, PS1 and PSP cores → app/public/cores/ (needs 7z)
 scripts/ocr-score.ts       run an OCR engine over test/frames, print character error rate
 test/frames/<game>/        NN.png (240×160 frame) + NN.txt (correct text) + region.json
-GBA/                       your ROMs and saves (git-ignored, never shipped)
+GBA/ NDS/ PS1/ PSP/        your games and saves (git-ignored, never shipped)
 release/                   AppImage build output (git-ignored)
 docs/  bundles/
 ```
@@ -286,7 +348,7 @@ docs/  bundles/
 
 - **OCR score** (`scripts/ocr-score.ts`): per frame, crop with `region.json`, preprocess, run the
   engine, compare with `NN.txt`; print character error rate per frame and overall. Run it for
-  each engine on the same frames (`npm run ocr:score -- <game> <tesseract|manga-ocr|meiki>`).
+  each engine on the same frames (`npm run ocr:score -- <game> <tesseract|manga-ocr|meiki> [upscale]`).
 - **Dictionary coverage:** run the test lines through tokenize + lookup and print the share of
   nouns/verbs/adjectives that got a meaning (target ≥ 90 %).
 - **Unit (Vitest):** preprocessing, settle logic with a fake clock, furigana alignment (食べた,
@@ -310,49 +372,23 @@ No. The Electron main process is small (files, window, extension loading). A sid
 ever needed, is a local child process. Only the parked LLM features or cross-device sync would need
 anything more.
 
-## 9. Planned: next update (not built)
+## 9. Still planned (not built)
 
-What and why is in [`project_brief.md`](project_brief.md) → *Next update*. This section lists the
-code the three features touch.
+0.3.0 built the pause control, the NDS, PS1 and PSP consoles and the new home screen. What is left:
 
-### 9.1 Pause
-
-`Play.tsx` already folds every pause reason into one value (`halted` = a dialog is open, or
-pause-on-read) and calls `emu.pause()` / `emu.resume()` from it. A manual pause is one more reason:
-a `paused` state, a play-bar button, and `pause` entries in `Settings.keys` and `Settings.pad`
-(`getSettings` merges new defaults into stored settings, so no migration). The TextWatcher keeps
-running on the frozen frame, and **Read text** must keep working while paused.
-
-### 9.2 More consoles
-
-Planned consoles, in order: SNES, NDS, PS1, PSP. SNES comes first because it needs only the
-general changes below (screen size, buttons, file types), with no second screen, touch, disc
-images or BIOS.
-
-Everything from the frame onward (`capture/`, `ocr/`, `nlp/`, `dict/`, `study/`) is
-console-independent. The GBA-specific places:
-
-| Place | Assumes | Needs |
-|---|---|---|
-| `EmuCore` (`contracts.ts`), `emu/index.ts` | 240×160 frame; a 10-bit key mask in GBA order; mGBA's own API | The core reports its screen size(s) and button set; one implementation per core family |
-| `ui/play/logic.ts` (`W`, `H`, `GBA_BUTTONS`, `REGION_PRESETS`, `saveName`), `Play.tsx` (canvas 240×160) | One fixed screen, ten buttons, `.gba` → `.sav` names | Sizes and buttons from the running core; analog sticks (PS1, PSP); touch and two screens (NDS) |
-| `Rect` / `Regions` (`contracts.ts`), `BoxesDialog.tsx`, `backup.ts` (rect ≤ 240) | Boxes in 240×160 space, one screen | Boxes in the console's own pixel space; for NDS, which screen a box is on |
-| `emu/rom.ts`, `RomMeta` | The GBA header gives the title; the id is the file's SHA-1 | A `system` field; a title source per console; no full-file hash for disc images of hundreds of MB |
-| `desktop/files.ts`, `platform/index.ts`, `Library.tsx` | Only `*.gba` in `GBA/`; whole ROM read into memory over IPC | Per-console extensions and folders; disc images streamed, not copied through IPC; an optional BIOS folder |
-| `test/frames/`, `preprocess.ts` | 240×160 frames, tuned on one pixel font | Frames per console; PS1 and PSP text is larger and smoother, so re-measure the preprocessing and the engines |
-
-Open technical points, to settle with a small test before any design:
-- **Cores.** Candidate: libretro cores built for the browser behind one adapter (see
-  `tech-stack.md` §11). mGBA can stay on its current package or move to the same adapter.
-- **Cross-origin isolation.** The page is isolated (COOP/COEP) for mGBA's threads; each new core
-  must load and run under the same headers, with all its files served from the app's own origin.
-- **Reading pixels back.** mGBA needed a `preserveDrawingBuffer` WebGL context so `frame()` can
-  read the last frame at any time; each core needs the same check.
-- **Speed.** PSP is the doubt. The fallback (a native emulator next to the app, with its window
-  captured) breaks the "everything in the renderer" shape and is a separate decision.
-
-### 9.3 UX revamp
-
-Scope not set. Whatever it becomes, `contracts.ts` (Settings) and `ui/shared.tsx` stay the shared
-contract, and the panel text must stay real selectable text, not inside buttons, or Yomitan stops
-scanning it.
+- **SNES.** One more `ConsoleDef` and one more libretro core behind `emu/retro.ts`
+  (`tech-stack.md` §11). No core has been run yet.
+- **PSP save states.** The PPSSPP build fails when asked for a state (`tech-stack.md` §11). Until
+  a build works, `ConsoleDef.states` is false for PSP.
+- **Analog sticks** (PS1, PSP). Only the digital buttons are mapped; the left stick of the gamepad
+  acts as the D-pad.
+- **NDS screen layout.** Both screens are always shown stacked; side by side or one screen larger
+  is not built.
+- **Options per core** (PSP internal resolution, PS1 enhancements). `settings.consoles[id]` and
+  `ConsoleDef` are where they would go; none has a user yet. A higher PSP render size would also
+  change the frame size the text boxes are measured in.
+- **Play screen redesign.** Only the home screen, the Pause button and the "Paused" overlay follow
+  the Figma draft. `contracts.ts` (Settings) and `ui/shared.tsx` stay the shared contract, and the
+  panel text must stay real selectable text, not inside buttons, or Yomitan stops scanning it.
+- **Test frames per console.** `test/frames/` holds GBA frames only, so OCR on NDS, PS1 and PSP
+  text is unmeasured.

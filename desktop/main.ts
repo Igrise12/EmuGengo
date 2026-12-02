@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, type Extensi
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { listRoms, readRom, readSave, saveTestFrame, writeSave } from './files.ts';
+import { CONSOLES, listRoms, readRom, readSave, romSize, saveTestFrame, writeSave } from './files.ts';
 import { isolationHeaders, serve } from './serve.ts';
 
 // productName would move userData: keep the package-name folder fetch-yomitan.ts uses, so all builds share one profile.
@@ -14,10 +14,9 @@ const PORT = 38417; // APP_PORT in app/src/contracts.ts
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const dev = process.argv.includes('--dev');
 const root = app.getAppPath();
-// Inside an AppImage the app path is a read-only mount; APPIMAGE is the AppImage file, so GBA/ sits next to it.
-// isPackaged: a dev run started from another AppImage's terminal inherits that variable.
-const gbaDir = process.env.GBA_DIR || join(app.isPackaged && process.env.APPIMAGE ? dirname(process.env.APPIMAGE) : root, 'GBA');
-const savesDir = join(gbaDir, 'saves');
+// Holds GBA/, NDS/, PS1/ and PSP/. Inside an AppImage the app path is a read-only mount; APPIMAGE is the AppImage file,
+// so the console folders sit next to it. isPackaged: a dev run started from another AppImage's terminal inherits that variable.
+const gamesDir = process.env.GAMES_DIR || (app.isPackaged && process.env.APPIMAGE ? dirname(process.env.APPIMAGE) : root);
 const yomitanDir = join(app.getPath('userData'), 'yomitan');
 const headers = isolationHeaders(process.env.APP_COEP);
 
@@ -106,9 +105,9 @@ function openYomitanPage(page: string) {
   void w.loadURL(`${yomitan.url}${page}`);
 }
 
-async function openGbaFolder() {
-  await mkdir(gbaDir, { recursive: true });
-  await shell.openPath(gbaDir);
+async function openGamesFolder() {
+  for (const c of Object.values(CONSOLES)) await mkdir(join(gamesDir, c.folder), { recursive: true });
+  await shell.openPath(gamesDir);
 }
 
 // Closing the window quits the app; a save still being written must finish first.
@@ -125,22 +124,23 @@ function registerIpc() {
       if (!e.senderFrame || new URL(e.senderFrame.url).origin !== ORIGIN) throw new Error('not allowed');
       return fn(...args);
     });
-  handle('listRoms', () => listRoms(gbaDir));
-  handle('readRom', (name) => readRom(gbaDir, name));
-  handle('readSave', (name) => readSave(savesDir, name));
-  handle('writeSave', (name, bytes) => {
-    const p = writeSave(savesDir, name, bytes);
+  handle('listRoms', () => listRoms(gamesDir));
+  handle('romSize', (system, name) => romSize(gamesDir, system, name));
+  handle('readRom', (system, name, offset, length) => readRom(gamesDir, system, name, offset, length));
+  handle('readSave', (system, name) => readSave(gamesDir, system, name));
+  handle('writeSave', (system, name, bytes) => {
+    const p = writeSave(gamesDir, system, name, bytes);
     writing.add(p);
     return p.finally(() => writing.delete(p));
   });
-  handle('openGbaFolder', openGbaFolder);
+  handle('openGamesFolder', openGamesFolder);
   handle('openYomitanSettings', () => openYomitanPage('settings.html'));
   if (dev) handle('saveTestFrame', (game, png, text, regions) => saveTestFrame(join(root, 'test/frames'), game, png, text, regions));
 }
 
 function menu() {
   return Menu.buildFromTemplate([
-    { label: 'File', submenu: [{ label: 'Open GBA folder', click: () => void openGbaFolder() }, { role: 'quit' }] },
+    { label: 'File', submenu: [{ label: 'Open games folder', click: () => void openGamesFolder() }, { role: 'quit' }] },
     { role: 'editMenu' },
     { role: 'viewMenu' },
     {
@@ -160,6 +160,7 @@ const about = () => `Version ${app.getVersion()}. Everything runs on this comput
 Bundled or loaded software:
 • Yomitan ${yomitan?.version ?? '(not installed)'}: GPL-3.0 (loaded unmodified; its LICENSE is in the yomitan folder of the app's data directory)
 • mGBA (WebAssembly build @thenick775/mgba-wasm): MPL-2.0
+• DeSmuME (Nintendo DS), PCSX-ReARMed (PlayStation) and PPSSPP (PSP) emulator cores: GPL-2.0-or-later, run inside RetroArch: GPL-3.0-or-later, as built by the EmulatorJS project: GPL-3.0
 • Tesseract.js and Tesseract Japanese data: Apache-2.0
 • manga-ocr model by kha-white (ONNX conversion by onnx-community): Apache-2.0
 • MeikiOCR models by rtr46: LGPL-3.0
@@ -170,4 +171,4 @@ Bundled or loaded software:
 Dictionary data:
 JMdict and KANJIDIC2 are the property of the Electronic Dictionary Research and Development Group (EDRDG) and are used under its licence, CC BY-SA 4.0, via the jmdict-simplified project. The licence text and the release used are under Settings → Data.
 
-No game is included. Use ROMs you dumped yourself.`;
+No BIOS and no games are included. Use games and BIOS files you dumped yourself from consoles you own.`;

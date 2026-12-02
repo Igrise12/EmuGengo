@@ -1,7 +1,8 @@
 // Play (design §2.3): game canvas, bottom bar, status chip, and the Text · Flashcards · Quiz panel.
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { OCR_ENGINES, type OcrEngineId, type RomMeta } from '../../contracts.ts';
-import { createEmu, type Emu } from '../../emu/index.ts';
+import { encodePng } from '../../capture/png.ts';
+import { consoleOf, consoleSettings } from '../../consoles/index.ts';
+import { OCR_ENGINES, type ConsoleDef, type EmuCore, type OcrEngineId, type RomMeta, type SystemId } from '../../contracts.ts';
 import { platform } from '../../platform/index.ts';
 import { openDb } from '../../store/db.ts';
 import { putRom } from '../../store/stores.ts';
@@ -11,17 +12,38 @@ import { FlashcardsTab } from '../study/FlashcardsTab.tsx';
 import { PopQuiz, QuizTab } from '../study/QuizTab.tsx';
 import { BoxesDialog } from './BoxesDialog.tsx';
 import { GameMenu } from './GameMenu.tsx';
-import { AUTOSAVE_SLOT, fitScale, GBA_BUTTONS, keyLabel, keyMask, padDown, padMask, saveName, worthSaving } from './logic.ts';
+import { AUTOSAVE_SLOT, fitScale, keyLabel, keyMask, noStatesNote, padDown, padMask, saveName, worthSaving } from './logic.ts';
 import { SettingsDialog, type Section } from './SettingsDialog.tsx';
 import { useReader } from './useReader.ts';
 
-// One emulator for the app's lifetime: mGBA owns a WebGL context and worker threads on this canvas,
-// and loadRom() swaps games in place.
-const canvas = Object.assign(document.createElement('canvas'), { className: 'gba play-canvas', width: 240, height: 160 });
-canvas.setAttribute('role', 'img');
-canvas.setAttribute('aria-label', 'Game screen');
-let emuPromise: Promise<Emu> | null = null;
-const getEmu = () => (emuPromise ??= createEmu(canvas));
+// One canvas and one core per console for the page's lifetime: a core owns a WebGL context and threads on its
+// canvas. mGBA swaps games in place; a libretro core runs one game per page (ConsoleDef.reloadOnExit).
+const cores = new Map<SystemId, { canvas: HTMLCanvasElement; core?: Promise<EmuCore> }>();
+function slotOf(def: ConsoleDef) {
+  let slot = cores.get(def.id);
+  if (!slot) {
+    const canvas = Object.assign(document.createElement('canvas'), { className: 'play-canvas', width: def.size.w, height: def.size.h });
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Game screen');
+    sizeCanvas(canvas, def, 1, 0, 0);
+    cores.set(def.id, (slot = { canvas }));
+  }
+  return slot;
+}
+
+/**
+ * RetroArch sizes its drawing buffer to the canvas's CSS size × devicePixelRatio, so the CSS size stays one
+ * frame in device pixels and a transform enlarges it (every console, one rule).
+ */
+function sizeCanvas(canvas: HTMLCanvasElement, def: ConsoleDef, s: number, left: number, top: number) {
+  Object.assign(canvas.style, {
+    width: `${def.size.w / devicePixelRatio}px`,
+    height: `${def.size.h / devicePixelRatio}px`,
+    transform: `scale(${s})`,
+    left: `${left}px`,
+    top: `${top}px`,
+  });
+}
 
 /** Speed while fast-forward is held. */
 const FAST = 4;
@@ -50,19 +72,24 @@ const STATUS = {
 export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean; onExit(): void }) {
   const { settings, update } = useSettings();
   const [rom, setRom] = useState(props.rom);
-  const [emu, setEmu] = useState<Emu | null>(null);
+  const def = consoleOf(props.rom);
+  const [emu, setEmu] = useState<EmuCore | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<PanelTab>('text');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [readPause, setReadPause] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [fast, setFast] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hints, setHints] = useState(readHints);
   const [notice, setNotice] = useState('');
   const stage = useRef<HTMLDivElement>(null);
   const sramTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The running core until the game is left; the unload handler and exit() share it. */
+  const core = useRef<EmuCore | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const flushPlayTime = useRef<() => Promise<unknown>>(undefined);
 
   const newLines = useRef(0);
   const reader = useReader(rom, emu, () => {
@@ -78,7 +105,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     const next = { ...romRef.current, ...patch };
     romRef.current = next;
     setRom(next);
-    void openDb().then((db) => putRom(db, next));
+    return openDb().then((db) => putRom(db, next));
   };
 
   const say = (msg: string) => {
@@ -87,43 +114,68 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   };
 
   // ── Saves ──
-  async function writeSram(e: Emu) {
+  async function writeSram(e: EmuCore) {
     clearTimeout(sramTimer.current);
     sramTimer.current = undefined;
     const bytes = new Uint8Array(e.readSram()); // copy out of emulator memory before sending it over IPC
-    if (worthSaving(bytes)) await platform.writeSave(saveName(rom.fileName, 'sav'), bytes);
+    if (worthSaving(bytes)) await platform.writeSave(def.id, saveName(rom.fileName, 'sav'), bytes);
   }
 
-  async function saveSlot(e: Emu, slot: number) {
-    await platform.writeSave(saveName(rom.fileName, `state${slot}`), await e.saveState());
+  async function saveSlot(e: EmuCore, slot: number) {
+    await platform.writeSave(def.id, saveName(rom.fileName, `state${slot}`), await e.saveState());
   }
 
-  /** Flush the battery save and write the autosave state (unmount or window close). Both calls start synchronously. */
-  function leave(e: Emu) {
-    const jobs = [sramTimer.current !== undefined ? writeSram(e) : null, settingsRef.current.autosaveSec ? saveSlot(e, AUTOSAVE_SLOT) : null];
+  /** The library's picture of the game. */
+  async function saveShot(e: EmuCore) {
+    const png = await encodePng(e.frame());
+    await updateRom({ shot: new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' }) });
+  }
+
+  /**
+   * Flush the battery save, write the autosave state and the picture (leaving, unmount or window close). All
+   * calls start synchronously. A libretro core reports save writes only every 5 s, so its save is always written.
+   */
+  function leave(e: EmuCore) {
+    const jobs = [
+      sramTimer.current !== undefined || def.reloadOnExit ? writeSram(e) : null,
+      def.states && settingsRef.current.autosaveSec ? saveSlot(e, AUTOSAVE_SLOT) : null,
+      saveShot(e),
+    ];
     return Promise.all(jobs).catch((err: Error) => console.error('Save on exit failed', err));
+  }
+
+  /** Back to games. A libretro core cannot load another game, so the window reloads (it opens on the library). */
+  async function exit() {
+    if (!def.reloadOnExit) return props.onExit();
+    const e = core.current;
+    core.current = null; // the unload handler must not save a second time
+    await flushPlayTime.current?.(); // the reload runs no effect cleanup
+    if (e) await leave(e);
+    location.reload();
   }
 
   // ── Boot ──
   useEffect(() => {
     let live = true;
-    let booted: Emu | null = null;
+    const slot = slotOf(def);
+    const canvas = slot.canvas;
     stage.current!.prepend(canvas);
     (async () => {
-      const e = await getEmu();
-      const bytes = props.bytes ?? (await platform.readRom(rom.fileName));
-      const sram = await platform.readSave(saveName(rom.fileName, 'sav'));
+      const e = await (slot.core ??= def.createCore(canvas));
+      const files = await def.files(rom.fileName, props.bytes);
+      const sram = await platform.readSave(def.id, saveName(rom.fileName, 'sav'));
       if (!live) return;
-      await e.loadRom(bytes, sram);
+      await e.loadRom(files, sram);
       // Resume from the autosave. Without this the autosave timer would overwrite it with the title screen.
-      const auto = settingsRef.current.autosaveSec && !props.fresh ? await platform.readSave(saveName(rom.fileName, `state${AUTOSAVE_SLOT}`)) : null;
+      const auto =
+        def.states && settingsRef.current.autosaveSec && !props.fresh ? await platform.readSave(def.id, saveName(rom.fileName, `state${AUTOSAVE_SLOT}`)) : null;
       if (auto)
         await e.loadState(auto).then(
           () => say('Resumed where you left off'),
           () => {}, // a state that no longer loads: start from the title screen
         );
       if (props.fresh) say('Started from the beginning');
-      booted = e;
+      core.current = e;
       e.onSramChange(() => {
         if (!live) return; // a late callback from a game that was closed must not write this game's save
         // The callback may fire before the game finishes writing: wait for it to go quiet.
@@ -131,20 +183,22 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
         sramTimer.current = setTimeout(() => writeSram(e).catch((err: Error) => say(`Could not write the save file: ${err.message}`)), 1000);
       });
       setEmu(e);
-      updateRom({ lastPlayedAt: Date.now() });
+      void updateRom({ lastPlayedAt: Date.now() });
       if (!rom.regions) setDialog({ kind: 'boxes' });
       stage.current?.focus();
     })().catch((err: Error) => setError(err.message));
 
-    const onUnload = () => booted && void leave(booted);
+    const onUnload = () => core.current && void leave(core.current);
     addEventListener('beforeunload', onUnload);
     return () => {
       live = false;
       removeEventListener('beforeunload', onUnload);
-      if (booted) {
-        void leave(booted);
-        booted.setKeys(0);
-        booted.pause();
+      const e = core.current;
+      core.current = null;
+      if (e) {
+        void leave(e);
+        e.setKeys(0);
+        e.pause();
       }
       canvas.remove();
     };
@@ -153,23 +207,20 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   // ── Whole-pixel scaling, placed on whole device pixels ──
   useEffect(() => {
     const el = stage.current!;
+    const { canvas } = slotOf(def);
+    const { w, h } = def.size;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const dpr = devicePixelRatio;
-      const s = fitScale(width, height, dpr);
-      Object.assign(canvas.style, {
-        width: `${(240 * s) / dpr}px`,
-        height: `${(160 * s) / dpr}px`,
-        left: `${Math.floor((width * dpr - 240 * s) / 2) / dpr}px`,
-        top: `${Math.floor((height * dpr - 160 * s) / 2) / dpr}px`,
-      });
+      const s = fitScale(width, height, dpr, def.size);
+      sizeCanvas(canvas, def, s, Math.floor((width * dpr - w * s) / 2) / dpr, Math.floor((height * dpr - h * s) / 2) / dpr);
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
   // ── Run state ──
-  const halted = !!dialog || readPause;
+  const halted = !!dialog || readPause || paused;
   useEffect(() => {
     if (emu) halted ? emu.pause() : emu.resume();
   }, [emu, halted]);
@@ -183,25 +234,33 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     let since = Date.now();
     const flush = () => {
       const now = Date.now();
-      updateRom({ playMs: (romRef.current.playMs ?? 0) + (now - since) });
+      const done = updateRom({ playMs: (romRef.current.playMs ?? 0) + (now - since) });
       since = now;
+      return done;
     };
+    flushPlayTime.current = flush;
     const t = setInterval(flush, 30_000);
     return () => {
       clearInterval(t);
+      flushPlayTime.current = undefined;
       flush();
     };
   }, [running]);
-  useEffect(() => (emu as { setVolume?(v: number): void } | null)?.setVolume?.(muted ? 0 : 1), [emu, muted]);
+  useEffect(() => emu?.setVolume(muted ? 0 : 1), [emu, muted]);
 
+  // Autosave tick: the state (consoles that have them) and the library picture.
   useEffect(() => {
     if (!emu || !settings.autosaveSec) return;
-    const t = setInterval(() => void saveSlot(emu, AUTOSAVE_SLOT).catch(() => {}), settings.autosaveSec * 1000);
+    const t = setInterval(() => {
+      if (def.states) void saveSlot(emu, AUTOSAVE_SLOT).catch(() => {});
+      void saveShot(emu).catch(() => {});
+    }, settings.autosaveSec * 1000);
     return () => clearInterval(t);
   }, [emu, settings.autosaveSec]);
 
   async function quickSave() {
     if (!emu) return;
+    if (!def.states) return say(noStatesNote(def));
     try {
       await saveSlot(emu, 1);
       say('Saved to slot 1');
@@ -224,9 +283,15 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     await reader.readNow();
   }
 
+  /** Pause control: only its button, key and pad button resume; Read text and the panel keep working. */
+  function togglePause() {
+    setReadPause(false);
+    setPaused((p) => !p);
+  }
+
   // ── Keyboard and gamepad (design §3). Only on the Text tab with no dialog open. ──
-  const live = useRef({ readText, quickSave });
-  live.current = { readText, quickSave };
+  const live = useRef({ readText, quickSave, togglePause });
+  live.current = { readText, quickSave, togglePause };
   const gameInput = !!emu && tab === 'text' && !dialog;
 
   useEffect(() => {
@@ -242,15 +307,16 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
 
   useEffect(() => {
     if (!gameInput || !emu) return;
+    const cs = consoleSettings(settings, def.id);
     const held = new Set<string>();
     let padBits = 0;
     const fastBy = new Set<'key' | 'pad'>();
-    const push = () => emu.setKeys(keyMask(held, settings.keys) | padBits);
+    const push = () => emu.setKeys(keyMask(held, cs.keys, def.buttons) | padBits);
     const setFastBy = (src: 'key' | 'pad', on: boolean) => {
       on ? fastBy.add(src) : fastBy.delete(src);
       setFast(fastBy.size > 0);
     };
-    const isGameKey = (code: string) => GBA_BUTTONS.some((b) => settings.keys[b] === code);
+    const isGameKey = (code: string) => def.buttons.some((b) => cs.keys[b.name] === code);
 
     const down = (e: KeyboardEvent) => {
       // The OCR select keeps focus when its list is closed without a choice; the arrow keys would then change
@@ -270,6 +336,9 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
       } else if (e.code === k.fastForward) {
         e.preventDefault();
         setFastBy('key', true);
+      } else if (e.code === k.pause) {
+        e.preventDefault();
+        if (!e.repeat) live.current.togglePause();
       } else if (isGameKey(e.code)) {
         e.preventDefault();
         held.add(e.code);
@@ -289,18 +358,22 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
 
     let raf = 0;
     let readWas = false;
+    let pauseWas = false;
     const poll = () => {
       const p = document.hasFocus() ? navigator.getGamepads().find((g) => g?.connected) : null;
-      const bits = p ? padMask(p, settings.pad) : 0;
+      const bits = p ? padMask(p, cs.pad, def.buttons) : 0;
       if (bits !== padBits) {
         if (bits & ~padBits) setReadPause(false);
         padBits = bits;
         push();
       }
-      const read = !!p && padDown(p, settings.pad.readText);
+      const read = !!p && padDown(p, cs.pad.readText);
       if (read && !readWas) void live.current.readText();
       readWas = read;
-      const ff = !!p && padDown(p, settings.pad.fastForward);
+      const pause = !!p && padDown(p, cs.pad.pause);
+      if (pause && !pauseWas) live.current.togglePause();
+      pauseWas = pause;
+      const ff = !!p && padDown(p, cs.pad.fastForward);
       if (ff !== fastBy.has('pad')) setFastBy('pad', ff);
       raf = requestAnimationFrame(poll);
     };
@@ -317,7 +390,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
       emu.setKeys(0);
       setFast(false);
     };
-  }, [gameInput, emu, settings.keys, settings.pad]);
+  }, [gameInput, emu, settings.keys, settings.pad, settings.consoles]);
 
   /** After a mouse click on a bar button, give the keyboard back to the game. */
   const toGame = (e: MouseEvent) => {
@@ -325,13 +398,11 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   };
 
   const k = settings.keys;
+  const gameKeys = consoleSettings(settings, def.id).keys;
+  const DPAD = ['up', 'down', 'left', 'right'];
   const hintList: [string, string][] = [
-    [keyLabel(k.a), 'A'],
-    [keyLabel(k.b), 'B'],
-    [`${keyLabel(k.up)}${keyLabel(k.down)}${keyLabel(k.left)}${keyLabel(k.right)}`, 'D-pad'],
-    [keyLabel(k.start), 'Start'],
-    [keyLabel(k.select), 'Select'],
-    [`${keyLabel(k.l)} ${keyLabel(k.r)}`, 'L R'],
+    ...def.buttons.filter((b) => !DPAD.includes(b.name)).map((b): [string, string] => [keyLabel(gameKeys[b.name]), b.label]),
+    [DPAD.map((n) => keyLabel(gameKeys[n])).join(''), 'D-pad'],
     [keyLabel(k.fastForward), 'Fast (hold)'],
   ];
 
@@ -346,12 +417,21 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
           {error && (
             <div className="play-error" role="alert">
               <p>The game could not start: {error}</p>
-              <button className="play-btn" onClick={props.onExit}>
+              <button className="play-btn" onClick={() => void exit()}>
                 Back to games
               </button>
             </div>
           )}
-          {readPause && <p className="play-paused">Paused. Press any game key to go on.</p>}
+          {readPause && !paused && <p className="play-paused">Paused. Press any game key to go on.</p>}
+          {paused && (
+            <div className="play-pause">
+              <h2>Paused</h2>
+              <p>Press {keyLabel(k.pause)} or Resume to go on. Read text and the panel keep working.</p>
+            </div>
+          )}
+          <span className="play-sr" role="status">
+            {paused ? 'Game paused' : ''}
+          </span>
         </div>
 
         {hints && (
@@ -376,9 +456,11 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
         )}
 
         <div className="play-bar">
-          <button className="play-btn" disabled={!emu} onClick={(e) => (toGame(e), quickSave())}>
-            Save <kbd>Ctrl+S</kbd>
-          </button>
+          {def.states && (
+            <button className="play-btn" disabled={!emu} onClick={(e) => (toGame(e), quickSave())}>
+              Save <kbd>Ctrl+S</kbd>
+            </button>
+          )}
           <button
             className="play-btn play-btn-primary play-read"
             disabled={!emu}
@@ -386,14 +468,11 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
           >
             Read text <kbd>{keyLabel(k.readText)}</kbd>
           </button>
-          <button
-            className="play-btn play-icon"
-            aria-pressed={muted}
-            aria-label="Mute"
-            title={muted ? 'Sound off' : 'Sound on'}
-            onClick={(e) => (toGame(e), setMuted(!muted))}
-          >
-            {muted ? '🔇' : '🔊'}
+          <button className="play-btn" disabled={!emu} onClick={(e) => (toGame(e), togglePause())}>
+            {paused ? 'Resume' : 'Pause'} <kbd>{keyLabel(k.pause)}</kbd>
+          </button>
+          <button className="play-btn" aria-pressed={!muted} onClick={(e) => (toGame(e), setMuted(!muted))}>
+            {muted ? 'Sound off' : 'Sound on'}
           </button>
           <button className="play-btn" onClick={() => setDialog({ kind: 'menu' })}>
             Menu
@@ -492,7 +571,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
           }}
           onSaveSlot={(slot) => saveSlot(emu, slot)}
           onNavigate={setDialog}
-          onExit={props.onExit}
+          onExit={() => void exit()}
           say={say}
         />
       )}
@@ -501,7 +580,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
         <BoxesDialog
           rom={rom}
           emu={emu}
-          canvas={canvas}
+          canvas={slotOf(def).canvas}
           side={settings.panelSide}
           readNow={reader.readNow}
           onSave={(regions) => {
