@@ -3,6 +3,9 @@ dist/
 desktop/dist/
 # your ROMs and saves: never committed, never shipped
 GBA/
+NDS/
+PS1/
+PSP/
 # third-party reference code: never committed, never shipped
 bundles/
 # downloaded or generated data (fetched by scripts, not committed)
@@ -11,6 +14,7 @@ app/public/dict-data/
 app/public/dict/
 app/public/tesseract/
 app/public/ocr-models/
+app/public/cores/
 # packaged app (npm run dist)
 release/
 *.AppImage
