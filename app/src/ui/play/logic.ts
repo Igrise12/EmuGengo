@@ -1,6 +1,6 @@
 // Pure helpers for the Play screen: input masks, scaling, region maths, file names, presets.
 import { alike } from '../../ocr/cer.ts';
-import type { ConsoleDef, Line, Rect, Regions, Settings, Size } from '../../contracts.ts';
+import type { ConsoleDef, Line, Rect, Regions, ScreenPos, Settings, Size } from '../../contracts.ts';
 
 /** Bit mask of the console's buttons whose bound key code is held (bit i = buttons[i]). */
 export function keyMask(held: ReadonlySet<string>, keys: Record<string, string>, buttons: readonly { name: string }[]): number {
@@ -31,6 +31,20 @@ export function fitScale(boxW: number, boxH: number, dpr: number, size: Size, wh
   const fit = Math.min((boxW * dpr) / size.w, (boxH * dpr) / size.h);
   const n = Math.max(1, Math.floor(fit));
   return whole || (fit >= 1 && n >= fit * 0.8) ? n : fit;
+}
+
+/** Smallest width of an arranged screen in CSS pixels, so its resize handle stays in reach. */
+export const SCREEN_MIN = 64;
+
+/**
+ * Where an arranged screen (RomMeta.screens) is drawn in the game area, in CSS pixels: the asked size, but
+ * never larger than the area, and moved so that all of it is inside. `shape`: the screen's own size.
+ */
+export function placeScreen(pos: ScreenPos, stage: Size, shape: Size): Rect {
+  const w = Math.min(Math.max(pos.w * stage.w, SCREEN_MIN), stage.w, (stage.h * shape.w) / shape.h);
+  const h = (w * shape.h) / shape.w;
+  const inside = (v: number, max: number) => Math.min(max, Math.max(0, v));
+  return { x: inside(pos.x * stage.w, stage.w - w), y: inside(pos.y * stage.h, stage.h - h), w, h };
 }
 
 /** A point in the console's frame space from a pointer position over the drawn screen. */

@@ -78,6 +78,8 @@ export interface ConsoleDef {
   reloadOnExit: boolean;
   /** False: the core cannot save states (PSP), so there is no autosave and no save slots; the game's own saves still work. */
   states: boolean;
+  /** The frame's separate screens (NDS). A console that has them lets each be placed and sized per game (RomMeta.screens). */
+  screens?: (Rect & { name: string })[];
   createCore(canvas: HTMLCanvasElement): Promise<EmuCore>;
   /** Id and title without reading a whole disc image. `bytes`: a file picked with Open file. */
   info(name: string, bytes?: Uint8Array): Promise<{ id: string; title: string }>;
@@ -116,6 +118,13 @@ export interface Platform {
 }
 
 // ── Capture and OCR (§3.2, §3.3) ─────────────────────────────────────────────────────────────
+
+/** Where one screen is drawn: its top-left corner and width as fractions (0–1) of the game area. The height follows from the screen's shape. */
+export interface ScreenPos {
+  x: number;
+  y: number;
+  w: number;
+}
 
 /** A rectangle in the console's frame space (ConsoleDef.size). */
 export interface Rect {
@@ -299,6 +308,8 @@ export interface RomMeta {
   /** Time the game has been running (not paused), in milliseconds. */
   playMs?: number;
   regions?: Regions;
+  /** Where each of ConsoleDef.screens is drawn, in that order. Missing: the frame as the core draws it. */
+  screens?: ScreenPos[];
   /** Per-game names merged into one token before lookup. */
   names: string[];
 }

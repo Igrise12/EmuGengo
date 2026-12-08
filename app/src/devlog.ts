@@ -9,6 +9,7 @@ export const DEVLOG: { version: string; date: string; changes: string[] }[] = [
       'The same line read twice with a small difference is kept once.',
       'PSP: the sound no longer breaks up, and the rest of the window stays smooth while a PSP game runs.',
       'A frames-per-second number in the bar under the game, on every console.',
+      'NDS: Menu → Arrange the screens. Move the top screen and the touch screen where you want and give each its own size; the layout is kept per game.',
     ],
   },
   {

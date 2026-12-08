@@ -114,6 +114,15 @@ PSP fill the space (a 640×480 picture at 1× would be small in a large window a
 small one); between whole sizes the picture is smoothed. On NDS the mouse on the lower screen is
 the touch screen.
 
+**Arrange the screens (NDS only):** Menu → *Arrange the screens…* pauses the game and puts a frame over
+each of the two screens. Drag a frame to move that screen, drag its corner to resize it (its shape is
+kept); with the keyboard, the arrow keys move the focused frame and Shift + arrow resizes it. Each
+screen stays inside the game area. **Stacked (default)** goes back to one screen above the other,
+**Done** (or Esc) leaves. The layout is saved per game, as shares of the game area, so it follows the
+window size. The touch screen works wherever it is. *Mark the text boxes* always shows the stacked
+picture, because boxes are drawn in the frame's pixels. A freely sized screen is smoothed. Other
+consoles have no such menu entry.
+
 **Bottom bar:** **Save** (Ctrl+S; not on PSP), **Read text** (Space; a big button like the
 reference's Translate), **Pause / Resume** (P), **Sound on / Sound off**, **Menu**, and an **OCR** picker (Tesseract · manga-ocr · MeikiOCR). Picking an
 engine does not interrupt the game: the current box is read again at once, and the new read
@@ -312,7 +321,6 @@ Short and plain. Errors say what happened and what to do:
 See [`project_brief.md`](project_brief.md) → *Next update* for scope and open questions.
 
 - **SNES:** one more tab on Home, its own buttons and hint row.
-- **NDS layout:** screens side by side, or one screen larger. Today they are always stacked.
 - **Analog sticks** for PS1 and PSP.
 - **Play screen redesign.** Only Home, the Pause button and the "Paused" overlay follow the Figma
   draft. Rough spots noted on 2026-11-30, as inputs:

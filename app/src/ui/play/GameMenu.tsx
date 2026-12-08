@@ -23,12 +23,14 @@ interface Props {
   onHints(on: boolean): void;
   onSaveSlot(slot: number): Promise<void>;
   onNavigate(d: Dialog): void;
+  /** Place and size the console's screens (only called for a console that has ConsoleDef.screens). */
+  onArrange(): void;
   /** Back to games; reloads the window for a console that needs it (Play). */
   onExit(): void;
   say(msg: string): void;
 }
 
-export function GameMenu({ rom, emu, hints, onHints, onSaveSlot, onNavigate, onExit, say }: Props) {
+export function GameMenu({ rom, emu, hints, onHints, onSaveSlot, onNavigate, onArrange, onExit, say }: Props) {
   const { settings, update } = useSettings();
   const [states, setStates] = useState<Record<number, Uint8Array | null>>({});
   const close = () => onNavigate(null);
@@ -149,6 +151,11 @@ export function GameMenu({ rom, emu, hints, onHints, onSaveSlot, onNavigate, onE
           <button className="play-btn" onClick={() => onNavigate({ kind: 'boxes' })}>
             Mark the text boxes…
           </button>
+          {def.screens && (
+            <button className="play-btn" onClick={onArrange}>
+              Arrange the screens…
+            </button>
+          )}
           <button className="play-btn" onClick={() => onNavigate({ kind: 'settings', section: 'controls' })}>
             Controls…
           </button>

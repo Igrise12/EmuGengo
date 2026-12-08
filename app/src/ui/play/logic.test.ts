@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gba } from '../../consoles/gba.ts';
 import { nds } from '../../consoles/nds.ts';
-import { clampRect, dragRect, fitScale, formatPlayTime, keyLabel, keyMask, mergeRead, padMask, saveName, toFrame, worthSaving } from './logic.ts';
+import { clampRect, dragRect, fitScale, formatPlayTime, keyLabel, keyMask, mergeRead, padMask, placeScreen, saveName, toFrame, worthSaving } from './logic.ts';
 
 const G = gba.size;
 const gbaKeys = (held: string[], keys = gba.keys) => keyMask(new Set(held), keys, gba.buttons);
@@ -56,6 +56,25 @@ it('uses the running console for buttons and screen size', () => {
   expect(keyMask(new Set(['KeyD', 'KeyC']), nds.keys, nds.buttons)).toBe(bit('x') | bit('y'));
   expect(clampRect({ x: 0, y: 300, w: 400, h: 200 }, nds.size)).toEqual({ x: 0, y: 300, w: 256, h: 84 });
   expect(fitScale(800, 800, 1, nds.size)).toBe(2);
+});
+
+describe('placeScreen', () => {
+  const stage = { w: 800, h: 600 };
+  const shape = { w: 256, h: 192 };
+
+  it('draws the screen at the asked place and size, in its own shape', () => {
+    expect(placeScreen({ x: 0.25, y: 0.5, w: 0.5 }, stage, shape)).toEqual({ x: 200, y: 300, w: 400, h: 300 });
+  });
+
+  it('keeps the whole screen inside the game area', () => {
+    expect(placeScreen({ x: 0.9, y: 0.9, w: 0.5 }, stage, shape)).toEqual({ x: 400, y: 300, w: 400, h: 300 });
+    expect(placeScreen({ x: -1, y: -1, w: 0.5 }, stage, shape)).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('shrinks a screen that the area cannot hold, and never goes below the smallest size', () => {
+    expect(placeScreen({ x: 0, y: 0, w: 1 }, { w: 800, h: 300 }, shape)).toEqual({ x: 0, y: 0, w: 400, h: 300 }); // a wide, low area
+    expect(placeScreen({ x: 0, y: 0, w: 0 }, stage, shape).w).toBe(64);
+  });
 });
 
 describe('fitScale', () => {

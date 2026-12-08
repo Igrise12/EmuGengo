@@ -30,6 +30,10 @@ export const nds: ConsoleDef = {
   wholePixels: false,
   reloadOnExit: true,
   states: true,
+  screens: [
+    { name: 'Top screen', x: 0, y: 0, w: 256, h: 192 },
+    { name: 'Touch screen', x: 0, y: 192, w: 256, h: 192 },
+  ],
   createCore: async (canvas) =>
     (await import('../emu/retro.ts')).createRetro(canvas, {
       core: 'desmume',

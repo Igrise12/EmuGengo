@@ -85,6 +85,7 @@ file in `app/src/consoles/` (`gba.ts`, `nds.ts`, `ps1.ts`, `psp.ts`; `index.ts` 
 | `buttons` | The console's buttons in `setKeys` bit order, with labels for the UI |
 | `keys`, `pad`, `ocrScale`, `bottomBox` | Defaults: keyboard, gamepad, OCR upscale, the "Bottom box" preset |
 | `states` | False for PSP: the core cannot save states, so there is no autosave and no save slots |
+| `screens` | Only NDS: the two parts of the frame that are separate screens, with their names. A console that has it gets *Arrange the screens*; nothing else in the app asks which console runs |
 | `reloadOnExit` | True for the libretro cores: one game per page, so leaving the game reloads the window |
 | `createCore(canvas)` | Loads the core (a lazy import, so a console's code loads on first use) |
 | `info(name)` | Id and title without reading a whole disc: GBA hashes the file (as before 0.3, so old cards and history stay linked); the others hash the first MiB and add the size. NDS reads the title from its header; PS1 and PSP use the file name |
@@ -129,6 +130,11 @@ Two implementations:
   - RetroArch's keyboard handling is switched off, or it would take every key typed in the panel.
   - NDS touch: mouse events on the canvas are re-sent with their position scaled back to console
     pixels (the core reads positions in unscaled canvas pixels).
+  - NDS screens arranged by the player (`ui/play/Screens.tsx`, `RomMeta.screens`): the core still draws
+    one 256×384 canvas, and capture, OCR, text boxes and save states read it as before. The canvas is
+    only hidden (`visibility: hidden`); one small canvas per screen copies its part every animation
+    frame, placed by `placeScreen` (`ui/play/logic.ts`). A pointer on a copy is sent to the core's
+    canvas as a mouse event at the same point of the frame. A game without a layout takes none of this.
   - Sound goes straight to the core's audio context; the adapter puts a gain node in between.
   - The game's own save: a file (`.dsv`, `.srm`) or, for PSP, a folder packed into one blob. The
     core does not say when it changes, so the adapter compares it every 5 seconds.
@@ -331,7 +337,7 @@ IndexedDB through a small wrapper of our own (or `idb-keyval`), at the fixed ori
 
 | Store | Key | Value |
 |---|---|---|
-| `roms` | GBA: SHA-1 of the file. Other consoles: SHA-1 of the first MiB (a disc: of its first track) + `-` + size | `system` (missing = GBA), file name (relative to the console's folder), title, addedAt, lastPlayedAt, playMs, `regions[]`, `names[]`, `shot` (PNG of the last frame, for the home screen). Game bytes stay in the games folders |
+| `roms` | GBA: SHA-1 of the file. Other consoles: SHA-1 of the first MiB (a disc: of its first track) + `-` + size | `system` (missing = GBA), file name (relative to the console's folder), title, addedAt, lastPlayedAt, playMs, `regions[]`, `screens[]` (NDS: where the player put each screen), `names[]`, `shot` (PNG of the last frame, for the home screen). Game bytes stay in the games folders |
 | `history` | `romId/at` | Line (see §3.2); keep the last ~500 per ROM |
 | `vocab` | `id` (indexes: `nextReviewAt`, `term`, `romId`) | Card |
 | `reviewLog` | `id` | cardId, at, grade, durationMs, state before/after (stats and undo) |

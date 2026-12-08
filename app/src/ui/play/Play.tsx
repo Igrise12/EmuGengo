@@ -12,6 +12,7 @@ import { FlashcardsTab } from '../study/FlashcardsTab.tsx';
 import { PopQuiz, QuizTab } from '../study/QuizTab.tsx';
 import { BoxesDialog } from './BoxesDialog.tsx';
 import { GameMenu } from './GameMenu.tsx';
+import { Screens } from './Screens.tsx';
 import { AUTOSAVE_SLOT, fitScale, keyLabel, keyMask, noStatesNote, padDown, padMask, saveName, worthSaving } from './logic.ts';
 import { SettingsDialog, type Section } from './SettingsDialog.tsx';
 import { useReader } from './useReader.ts';
@@ -102,6 +103,8 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [readPause, setReadPause] = useState(false);
   const [paused, setPaused] = useState(false);
+  /** Arrange the screens (a console with ConsoleDef.screens): the game waits, like under a dialog. */
+  const [arranging, setArranging] = useState(false);
   const [fast, setFast] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hints, setHints] = useState(readHints);
@@ -242,8 +245,18 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     return () => ro.disconnect();
   }, []);
 
+  // ── Separate screens (NDS): the game's own layout, or the one being arranged ──
+  // Not under Mark the text boxes: it draws the boxes over the whole frame.
+  const split = !!def.screens && (!!rom.screens || arranging) && dialog?.kind !== 'boxes';
+  useEffect(() => {
+    const { canvas } = slotOf(def);
+    // Unseen, not removed: the core keeps drawing into it, and Screens shows copies of its parts.
+    canvas.style.visibility = split ? 'hidden' : '';
+    return () => void (canvas.style.visibility = '');
+  }, [split]);
+
   // ── Run state ──
-  const halted = !!dialog || readPause || paused;
+  const halted = !!dialog || arranging || readPause || paused;
   useEffect(() => {
     if (emu) halted ? emu.pause() : emu.resume();
   }, [emu, halted]);
@@ -315,7 +328,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   // ── Keyboard and gamepad (design §3). Only on the Text tab with no dialog open. ──
   const live = useRef({ readText, quickSave, togglePause });
   live.current = { readText, quickSave, togglePause };
-  const gameInput = !!emu && tab === 'text' && !dialog;
+  const gameInput = !!emu && tab === 'text' && !dialog && !arranging;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -436,6 +449,19 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     <div className="play" data-side={settings.panelSide} style={{ '--panel-w': `${settings.panelWidth}px` } as CSSProperties}>
       <section className="play-game" aria-label="Game">
         <div className="play-stage" ref={stage} tabIndex={0} aria-label="Game screen. Use the game keys here.">
+          {split && (
+            <Screens
+              def={def}
+              canvas={slotOf(def).canvas}
+              layout={rom.screens}
+              arranging={arranging}
+              onChange={(screens) => void updateRom({ screens })}
+              onDone={() => {
+                setArranging(false);
+                stage.current?.focus();
+              }}
+            />
+          )}
           {!emu && !error && <p className="play-dim">Starting…</p>}
           {error && (
             <div className="play-error" role="alert">
@@ -445,8 +471,8 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
               </button>
             </div>
           )}
-          {readPause && !paused && <p className="play-paused">Paused. Press any game key to go on.</p>}
-          {paused && (
+          {readPause && !paused && !arranging && <p className="play-paused">Paused. Press any game key to go on.</p>}
+          {paused && !arranging && (
             <div className="play-pause">
               <h2>Paused</h2>
               <p>Press {keyLabel(k.pause)} or Resume to go on. Read text and the panel keep working.</p>
@@ -595,6 +621,10 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
           }}
           onSaveSlot={(slot) => saveSlot(emu, slot)}
           onNavigate={setDialog}
+          onArrange={() => {
+            setDialog(null);
+            setArranging(true);
+          }}
           onExit={() => void exit()}
           say={say}
         />
