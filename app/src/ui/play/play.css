@@ -219,9 +219,13 @@ kbd {
   padding: 10px 22px;
   font-size: 1.05rem;
 }
-.play-notice {
+.play-notice,
+.play-fps {
   color: var(--text-dim);
   font-size: var(--size-small);
+}
+.play-fps {
+  font-variant-numeric: tabular-nums;
 }
 .play-chip {
   display: inline-flex;

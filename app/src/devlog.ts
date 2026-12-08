@@ -1,6 +1,17 @@
 // What changed in each version, newest first; shown in the What's new dialog (ui/WhatsNew.tsx).
 export const DEVLOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-07',
+    changes: [
+      'Whole screen text box works: the reader finds the text lines anywhere on the screen and reads only those, by itself or with Read text. Before, a whole screen read as no text.',
+      'A marked box that reads as no text (a portrait inside it, for one) is searched for text lines before giving up.',
+      'The same line read twice with a small difference is kept once.',
+      'PSP: the sound no longer breaks up, and the rest of the window stays smooth while a PSP game runs.',
+      'A frames-per-second number in the bar under the game, on every console.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-03',
     changes: [

@@ -2,7 +2,7 @@
   "name": "gba-text-reader",
   "productName": "EmuGengo Testing",
   "desktopName": "emugengo-testing.desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "EmuGengo: a local Japanese text reader for GBA, NDS, PS1 and PSP games",
   "type": "module",

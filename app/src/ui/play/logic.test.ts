@@ -135,6 +135,12 @@ describe('mergeRead', () => {
   it('replaces a line that grew', () => {
     expect(mergeRead(prev, 'こんにちは。元気？', 'h2')).toBe('replace');
   });
+  it('takes a slightly different read of a longer line as the same line', () => {
+    const line = { text: '「早く、姉さまを‥‥', frameHash: 'h1' };
+    expect(mergeRead(line, '「早く、妹さまを‥‥', 'h2')).toBe('replace');
+    expect(mergeRead({ ...line, ocrText: 'x' }, '「早く、妹さまを‥‥', 'h2')).toBe('keep');
+    expect(mergeRead({ text: 'はい。', frameHash: 'h1' }, 'はい！', 'h2')).toBe('add'); // short lines must match
+  });
   it('never replaces a line the user fixed', () => {
     const fixed = { ...prev, ocrText: 'こんにち1は。' };
     expect(mergeRead(fixed, 'こんにちわ。', 'h1')).toBe('keep');

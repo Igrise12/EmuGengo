@@ -86,15 +86,21 @@ export class MeikiEngine implements OcrEngine {
     );
   }
 
-  async read(img: ImageData): Promise<{ lines: string[]; confidence?: number }> {
-    const [det, rec] = await this.sessions;
+  /** The text lines in `img`, top to bottom. Works on the game's own colours and on a whole screen (ocr/read.ts findLines). */
+  async detect(img: Img): Promise<Box[]> {
+    const [det] = await this.sessions;
     // Letterboxed (as meikiocr does), not stretched to 320×192 as in the model card: a dialogue box is about 5:1.
     const s = Math.min(DW / img.width, DH / img.height);
     const fitted = resize(img, Math.trunc(img.width * s), Math.trunc(img.height * s));
     // Boxes come back scaled by orig_target_sizes, so this size gives image pixels.
     const d = await det.run({ images: new ort.Tensor('float32', toTensor(fitted, DW, DH), [1, 3, DH, DW]), orig_target_sizes: sizes(DW / s, DH / s) });
+    return lineBoxes(d.boxes.data as Float32Array, d.scores.data as Float32Array, img.width, img.height);
+  }
+
+  async read(img: ImageData): Promise<{ lines: string[]; confidence?: number }> {
+    const [, rec] = await this.sessions;
     const lines: string[] = [], scores: number[] = [];
-    for (const b of lineBoxes(d.boxes.data as Float32Array, d.scores.data as Float32Array, img.width, img.height)) {
+    for (const b of await this.detect(img)) {
       const [w, h] = lineSize(b.x2 - b.x1, b.y2 - b.y1);
       const line = resize(crop(img, { x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 }), w, h);
       const r = await rec.run({ images: new ort.Tensor('float32', toTensor(line, RW, RH), [1, 3, RH, RW]), orig_target_sizes: sizes(RW, RH) });

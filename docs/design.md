@@ -78,6 +78,8 @@ Built from the Figma draft; colours and type come from the tokens in §5, so the
 3. Optional **Ignore area** for the blinking ▼ arrow.
 4. **Test read** shows the cleaned-up image and the OCR result.
 5. Saved per game; presets **Bottom box** and **Whole screen**; editable in Settings → Text boxes.
+   A box over half the screen or more is searched for text lines; a note under the presets says so
+   and that a close box reads faster and more exactly.
 
 Boxes are in the console's own pixels. For NDS the picture is both screens, top above bottom, so
 a box can sit on either; the Bottom box preset there is the bottom of the *top* screen, where most
@@ -116,7 +118,8 @@ the touch screen.
 reference's Translate), **Pause / Resume** (P), **Sound on / Sound off**, **Menu**, and an **OCR** picker (Tesseract · manga-ocr · MeikiOCR). Picking an
 engine does not interrupt the game: the current box is read again at once, and the new read
 replaces the last line. Status chip: `Watching` · `Loading OCR…` · `Reading…` ·
-`No Japanese text found` · `Box not set`.
+`No Japanese text found` · `Box not set`. Left of the chip, in dim small text: the frames the
+game drew in the last second (`60 fps`), on every console; `0 fps` while the game is paused.
 
 **Pause** (from the Figma draft's Play frame): the button, the **P** key or the console's pad
 button. The game is dimmed under a "Paused" heading and the line "Press P or Resume to go on. Read

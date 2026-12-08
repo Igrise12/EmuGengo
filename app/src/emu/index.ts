@@ -25,6 +25,7 @@ export async function createEmu(canvas: HTMLCanvasElement): Promise<Emu> {
 
 export class Emu implements EmuCore {
   private keys = 0;
+  private drawn = 0;
   private sramChanged: (() => void) | null = null;
   private out = new OffscreenCanvas(240, 160).getContext('2d', { willReadFrequently: true })!;
 
@@ -53,7 +54,7 @@ export class Emu implements EmuCore {
       const t = setTimeout(() => reject(new Error('The game did not start.')), 5000);
       callbacks(() => (clearTimeout(t), resolve()));
     });
-    callbacks(null);
+    callbacks(() => void this.drawn++);
   }
 
   setKeys(mask: number): void {
@@ -82,6 +83,10 @@ export class Emu implements EmuCore {
   frame(): ImageData {
     this.out.drawImage(this.canvas, 0, 0, 240, 160);
     return this.out.getImageData(0, 0, 240, 160);
+  }
+
+  frames(): number {
+    return this.drawn;
   }
 
   readSram(): Uint8Array {

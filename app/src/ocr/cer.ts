@@ -21,3 +21,6 @@ export function editStats(output: string, reference: string): { edits: number; l
   const length = chars(reference).length;
   return { edits: Math.round(cer(output, reference) * length), length };
 }
+
+/** One text read a little differently (姉 for 妹, a dropped mark): at most a fifth of `old`'s characters differ. */
+export const alike = (now: string, old: string) => cer(now, old) <= 0.2;

@@ -34,6 +34,8 @@ export interface EmuCore {
   setVolume(v: number): void;
   /** Current picture at the console's frame size (ConsoleDef.size). */
   frame(): ImageData;
+  /** Frames drawn since the game started; the Play screen shows the change per second. */
+  frames(): number;
   readSram(): Uint8Array;
   onSramChange(cb: () => void): void;
   saveState(): Promise<Uint8Array>;

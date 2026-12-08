@@ -70,6 +70,27 @@ const STATUS = {
   nobox: 'Box not set',
 };
 
+/** Frames the core drew in the last second. Its own component: the tick must not redraw the whole screen. */
+function Fps({ emu }: { emu: EmuCore }) {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    let was = emu.frames();
+    let at = performance.now();
+    const t = setInterval(() => {
+      const [now, t1] = [emu.frames(), performance.now()];
+      setFps(Math.round(((now - was) * 1000) / (t1 - at)));
+      [was, at] = [now, t1];
+    }, 1000);
+    return () => clearInterval(t);
+  }, [emu]);
+  // Not a status region: a screen reader would announce it every second.
+  return (
+    <span className="play-fps" title="Frames per second">
+      {fps} fps
+    </span>
+  );
+}
+
 /** `fresh`: boot from power-on and ignore the autosave (Start over in the library). */
 export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean; onExit(): void }) {
   const { settings, update } = useSettings();
@@ -496,6 +517,7 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
             </select>
           </label>
           <span className="play-spacer" />
+          {emu && <Fps emu={emu} />}
           <span className="play-notice" role="status">
             {notice}
           </span>

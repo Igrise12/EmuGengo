@@ -28,7 +28,11 @@ export const psp: ConsoleDef = {
       states: false,
       assetsTo: '/PPSSPP',
       // A Japanese console: games pick their Japanese text, and ○ confirms in the system dialogs.
-      options: { ppsspp_language: 'Japanese', ppsspp_button_preference: 'Circle' },
+      // Backend none = PPSSPP's software renderer. With the hardware one this build emulates on a second thread
+      // and hands the sound over without a lock: 4–23 % of it was lost (3–15 holes a second), docs/tech-stack.md §11.
+      // shortcut: a 3D-heavy game may be too slow drawn in software; then this needs a core built with PPSSPP's
+      // fix (output_audio_buffer_mutex in libretro/libretro.cpp), or a per-game choice of renderer.
+      options: { ppsspp_language: 'Japanese', ppsspp_button_preference: 'Circle', ppsspp_backend: 'none' },
     }),
   info: headInfo('psp'),
   files: oneFile('psp'),

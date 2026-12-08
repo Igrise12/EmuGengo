@@ -106,6 +106,7 @@ interface EmuCore {
   setKeys(mask: number): void;              // bit i = ConsoleDef.buttons[i]
   pause(): void; resume(): void; setSpeed(x: number): void; setVolume(v: number): void;
   frame(): ImageData;                        // current picture at ConsoleDef.size
+  frames(): number;                          // frames drawn so far; Play shows the change per second
   readSram(): Uint8Array; onSramChange(cb: () => void): void;
   saveState(): Promise<Uint8Array>; loadState(b: Uint8Array): Promise<void>;
 }
@@ -132,6 +133,13 @@ Two implementations:
   - The game's own save: a file (`.dsv`, `.srm`) or, for PSP, a folder packed into one blob. The
     core does not say when it changes, so the adapter compares it every 5 seconds.
   - A whole disc image is written into the core's in-memory file system (no second copy is kept).
+  - PSP runs on PPSSPP's **software renderer** (core option `ppsspp_backend = none`, set in
+    `consoles/psp.ts`). With the hardware renderer this build emulates on a second thread and
+    loses part of the sound on the way to the main thread (`tech-stack.md` §11).
+
+**Frames per second:** `EmuCore.frames()` counts drawn frames (mGBA: its frame-ended callback;
+libretro: RetroArch's frame count). `Play.tsx` shows the change per second in the bottom bar, as
+page text, never drawn into the game picture (the OCR reads that).
 
 Game bytes come from `platform.readRom` in ranges (`consoles/files.ts`); the game's save and the
 save states are written back with `platform.writeSave`.
@@ -143,13 +151,40 @@ paused, because `frame()` does.
 
 ### 3.2 Text boxes (`app/src/capture/`)
 - **Regions** per game, in the console's frame space (`ConsoleDef.size`): `dialogue` (required), `speaker` (optional name tag,
-  as in the reference), plus a "whole screen" preset for menus. An optional `ignore` rectangle masks
-  the blinking ▼ arrow.
+  as in the reference), plus a "whole screen" preset (see *Wide boxes* below). An optional `ignore`
+  rectangle masks the blinking ▼ arrow; in a wide box, text lines centred in it are left out.
 - **TextWatcher** (every ~100 ms): hash each region's text mask; when the hash is unchanged for
   5 checks (~500 ms) **and** differs from the last text read, the text has settled → run OCR.
   Typewriter text is therefore read only once finished. **Space** (Read now) skips the check.
   (5, not 3: Gyakuten Saiban pauses 170–350 ms at punctuation. If a box is still read in two
   parts, the second read replaces the first.)
+- **Wide boxes** (`ocr/read.ts`, 2026-12-07): a dialogue box over half the frame or more (`isWide`: the
+  Whole screen preset, one whole NDS screen) is not read as one text box. One threshold over a whole
+  screen loses the text (Breath of Fire IV, PS1: every engine read nothing), and its mask changes
+  with the scenery, so it never settled. Instead, as GameSentenceMiner does, MeikiOCR's line
+  detector runs on the frame's own colours (`MeikiEngine.detect`, through `getFinder`, whichever
+  engine is chosen), and only the found lines are thresholded and read (`findLines`; `inkOf` takes
+  the lines and leaves every other pixel out). Lines get 2 px of padding plus half a line height to
+  the right (the detector's box ended before a trailing `‥！`) and grow outwards to a 4 px grid
+  (scenery moving elsewhere shifts the boxes by a pixel, which changed the read: 姉, then 妹).
+  A second, zoomed-in detector pass was tried and found fewer lines. The Line's image and
+  `frameHash` are of the found lines.
+  The watcher compares such a box by its text (`wideKey`: the letters MeikiOCR reads in the found
+  lines, every 250 ms, settled after 3 equal checks; an empty key is never read). To run the models
+  as little as possible it remembers the last frame it looked at: an equal frame runs nothing, lines
+  with the same ink run only the detector, and once settled the detector runs on every 4th check
+  unless the found lines' pixels changed. A key within a fifth of the last one's characters, and
+  not the last one grown longer, counts as the same text read differently and keeps the old key.
+  Renderer CPU on Breath of Fire IV (one core = 100 %, MeikiOCR): bottom box 51 %; whole screen
+  215 % when every check read the lines, 150 % with the detector on every check, 73 % as built,
+  4 % paused. A marked box is still faster and more exact; the dialogs say so when the box is wide.
+- **Marked boxes that read nothing** are searched the same way before the read gives up (a portrait
+  or frame inside the box spoils the threshold). They are not searched first: on the smoke frames
+  that was no better (MeikiOCR 1.4 % against 0.9 %), and the detector misses some lines (NDS
+  Gyakuten Saiban's light-blue text). A box with a portrait that reads as *wrong* text is not caught:
+  draw the box around the text only, or use Whole screen.
+- **Near-equal reads:** `mergeRead` takes a read within a fifth of the last line's characters
+  (`ocr/cer.ts` `alike`) as that line read again, since a searched box has no stable hash.
 - **Preprocess** (measured on 10 smoke frames, 2026-11-28): crop at 1× (upscaling made Tesseract
   worse: 39 % error at 4×, 14 % at 1×), grey = the brightest of R, G, B (luma hid the green text),
   three-level Otsu (the text box is see-through), text dark on white, white border of 10 px.
@@ -317,7 +352,7 @@ inside the app: there is no Anki or other export.
 
 ## 4. Flows
 
-**Read text:** TextWatcher settles → preprocess → OCR → Line (editable) → tokenize → dictionary
+**Read text:** TextWatcher settles → (wide box: find the text lines) → preprocess → OCR → Line (editable) → tokenize → dictionary
 lookup + grammar rules per token → push to the panel's Text tab and `history`.
 
 **Add a card:** click "+ word" or the word card's Learning button → build a Card from the token

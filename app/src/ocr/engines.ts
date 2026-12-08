@@ -1,4 +1,5 @@
 import type { OcrEngine, OcrEngineId } from '../contracts.ts';
+import type { TextFinder } from './read.ts';
 import { TesseractEngine } from './tesseract.ts';
 
 // The ONNX engines are imported on first use: their runtime is large and most sessions use one engine.
@@ -33,3 +34,6 @@ export function getEngine(id: OcrEngineId): Promise<OcrEngine> {
   }
   return e;
 }
+
+/** MeikiOCR as the text finder (ocr/read.ts), whichever engine reads: the same instance as the engine. */
+export const getFinder = () => getEngine('meiki') as Promise<TextFinder>;

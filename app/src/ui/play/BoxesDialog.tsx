@@ -4,7 +4,8 @@ import type { EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
 import { consoleOf } from '../../consoles/index.ts';
 import { platform } from '../../platform/index.ts';
 import { baseName } from '../../consoles/files.ts';
-import { clampRect, dragRect, regionPresets, toFrame } from './logic.ts';
+import { isWide } from '../../ocr/read.ts';
+import { clampRect, dragRect, regionPresets, toFrame, WIDE_NOTE } from './logic.ts';
 
 type Box = keyof Regions;
 type Draft = Partial<Regions>;
@@ -155,6 +156,7 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
             Whole screen
           </button>
         </div>
+        {draft.dialogue && isWide(draft.dialogue, def.size) && <p className="play-dim">{WIDE_NOTE}</p>}
 
         <TestRead regions={ready} rom={rom} emu={emu} readNow={readNow} />
 

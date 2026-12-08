@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Img } from './png.ts';
+import { regionHash } from './preprocess.ts';
 import { SETTLE_CHECKS, TextWatcher } from './watcher.ts';
 
 const regions = { dialogue: { x: 0, y: 0, w: 5, h: 1 } };
@@ -11,7 +12,7 @@ function setup() {
   let tick = () => {};
   const w = new TextWatcher(
     () => current,
-    () => regions,
+    (f) => regionHash(f, regions),
     async (f) => void reads.push(f),
     (fn) => ((tick = fn), () => {}),
   );
@@ -54,5 +55,37 @@ describe('TextWatcher', () => {
     expect(s.reads).toHaveLength(1);
     s.tick(SETTLE_CHECKS); // that screen was already read
     expect(s.reads).toHaveLength(1);
+  });
+
+  it('settles on a slow key, skips checks while it is worked out, and never reads an empty one', async () => {
+    let text = '', asked = 0, tick = () => {};
+    const reads: Img[] = [];
+    const answers: ((k: string) => void)[] = [];
+    const w = new TextWatcher(
+      () => screen([0, 0, 0, 0, 0]),
+      () => (asked++, new Promise<string>((ok) => answers.push(ok))),
+      async (f) => void reads.push(f),
+      (fn) => ((tick = fn), () => {}),
+      250,
+      2,
+    );
+    w.start();
+    const check = async () => {
+      tick();
+      tick(); // the key is still being worked out: skipped
+      answers.pop()!(text);
+      await new Promise((r) => setTimeout(r));
+    };
+    await check();
+    await check();
+    expect(asked).toBe(2);
+    expect(reads).toHaveLength(0); // '' twice: nothing on screen
+    text = 'こんにちは';
+    await check();
+    expect(reads).toHaveLength(0);
+    await check();
+    expect(reads).toHaveLength(1);
+    await check();
+    expect(reads).toHaveLength(1);
   });
 });

@@ -6,6 +6,7 @@
 > Yomitan part is in [`yomitan-in-desktop-app.md`](yomitan-in-desktop-app.md).
 > Updated 2026-11-30: OCR engines measured (§6), AppImage packaging, candidates for the next update (§11).
 > Updated 2026-12-03 (0.3.0): NDS, PS1 and PSP cores chosen and measured (§1, §11).
+> Updated 2026-12-07 (0.3.1): PSP sound holes traced to the core; software renderer chosen (§11).
 
 **This machine:** CachyOS on **Wayland**, RTX 4060, Node 26. No GPU is needed by the app. Electron
 downloads its own Chromium (about 100 MB). **Linux only for now.**
@@ -228,12 +229,39 @@ Ryzen 5 5600, with the user's own games:
 |---|---|---|---|---|---|
 | NDS | DeSmuME | Gyakuten Saiban, Dragon Quest VI | 60 fps; boots in under 1 s | 12.6 MB in about 130 ms; loads back | `.dsv` file read back |
 | PS1 | PCSX-ReARMed | Final Fantasy VII, Breath of Fire IV (two-track disc), Tokimeki Memorial | 60 fps | 4.5 MB in about 70 ms | 128 KB memory card read back |
-| PSP | PPSSPP | Final Fantasy IV, Sakura Taisen 1 & 2 (1.76 GB ISO) | 60 fps; the renderer process uses about 2.2 GB of memory with the large ISO | **does not work**: asking the core for a state fails, and a second try froze the page | save folder read back (empty; no real save was made in the test) |
+| PSP | PPSSPP, software renderer | Final Fantasy IV, Sakura Taisen 1 & 2 (1.76 GB ISO) | 60 fps, sound whole (see below); the renderer process uses about 2.2 GB of memory with the large ISO | **does not work**: asking the core for a state fails, and a second try froze the page | save folder read back (empty; no real save was made in the test) |
 
 Also checked: the frame keeps the console's fixed size (NDS 256×384 with both screens stacked);
 buttons through `simulate_input`; RetroArch's own keyboard handling switched off, so typing in the
 panel does not reach the game; NDS touch with the mouse; pause and resume; slow motion and
 fast-forward; sound volume; the PS1 BIOS in `PS1/BIOS/` is found by the core.
+
+**PSP sound and renderer (measured 2026-12-07, 180 Hz display).** The core's frame count read
+60 with the hardware renderer too, but the sound had holes. Cause: with a hardware renderer this
+build emulates on a second thread, and that thread and the main thread share the sound buffer
+without a lock (`System_AudioPushSamples` and `upload_output_audio_buffer` in the core's
+`libretro/libretro.cpp`); what is pushed while the main thread hands the buffer to RetroArch is
+thrown away. PPSSPP itself has since added `output_audio_buffer_mutex` there; EmulatorJS's fork,
+which our build comes from, has not (checked 2026-12-07). The game's own speed was right all
+along: scene changes came at the same times in every row below, and 4× fast-forward ran them 4×
+as fast.
+
+| PSP setting | Sakura Taisen title loop | Final Fantasy IV intro movie | Main thread per frame |
+|---|---|---|---|
+| Hardware renderer (before) | 77 % of the sound, 15 holes a second | 89 %, 7 holes a second | blocked about 16.6 ms of 16.7 |
+| Hardware + `ppsspp_force_lag_sync` | 96 %, 3.5 holes a second | 99.7 %, 0.2 a second | the same |
+| **Software renderer** (`ppsspp_backend = none`, chosen) | 100 %, none | 99.9 %, none | 0–5 ms |
+
+RetroArch's audio settings (`audio_sync`, `audio_latency`, the resampler) and `video_vsync`
+changed nothing. The software renderer draws the PSP's own pixels (no filtering), and both games
+keep 4× fast-forward with it. Sound was measured by adding up the buffers the core queues in the
+audio context and the gaps between them.
+
+PSP save states, tried again on the software renderer (Final Fantasy IV): asking for a state now
+works (40 MB in about 400 ms, three times in a row, no freeze), but loading one leaves the game
+at 1 frame a second, so `states` stays off. EmulatorJS's PPSSPP fork has a later commit, "Always
+use emscripten_thread_sleep (Fixes save states)" (2026-05-31); our core files are from
+2026-05-18, so a newer build is the next thing to try.
 
 **What the adapter has to work around** (each is a comment in `retro.ts`):
 - RetroArch resizes its picture to the canvas's CSS size, so the canvas keeps the console's size in
@@ -244,7 +272,8 @@ fast-forward; sound volume; the PS1 BIOS in `PS1/BIOS/` is found by the core.
 - The core gives no signal when the game saves; the adapter compares the save every 5 seconds.
 - PSP has no save states (see the table). The game's own saves work.
 
-**Not measured:** fast-forward on a 60 Hz display; a PSP save made inside a game and loaded after a
+**Not measured:** a 3D-heavy PSP game on the software renderer (it may be too slow; the way out
+is a core built with PPSSPP's lock, or a per-game renderer choice); fast-forward on a 60 Hz display; a PSP save made inside a game and loaded after a
 restart; games other than the ones in the table.
 
 **Not chosen:** Nostalgist.js and EmulatorJS's own loader (both fetch cores from a CDN by default

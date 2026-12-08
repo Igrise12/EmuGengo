@@ -265,6 +265,10 @@ export class Retro implements EmuCore {
     return this.out.getImageData(0, 0, w, h);
   }
 
+  frames(): number {
+    return this.f.frameCount();
+  }
+
   readSram(): Uint8Array {
     if (!this.savePath) return new Uint8Array(0);
     this.f.saveFiles();

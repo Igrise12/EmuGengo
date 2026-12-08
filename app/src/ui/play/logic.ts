@@ -1,4 +1,5 @@
 // Pure helpers for the Play screen: input masks, scaling, region maths, file names, presets.
+import { alike } from '../../ocr/cer.ts';
 import type { ConsoleDef, Line, Rect, Regions, Settings, Size } from '../../contracts.ts';
 
 /** Bit mask of the console's buttons whose bound key code is held (bit i = buttons[i]). */
@@ -59,6 +60,9 @@ export const regionPresets = (def: Pick<ConsoleDef, 'size' | 'bottomBox'>): Reco
   whole: { dialogue: { x: 0, y: 0, w: def.size.w, h: def.size.h } },
 });
 
+/** Shown where the boxes are set when the dialogue box is one the reader searches for text lines (ocr/read.ts isWide). */
+export const WIDE_NOTE = 'A box this large is searched: the reader finds the text lines anywhere inside it. A box drawn closely around the text reads faster and more exactly.';
+
 /** `Game.gba` → `Game.sav` / `Game.state1`, `Disc/Game.cue` → `Game.sav`: saves sit flat in the console's saves/ folder. */
 export const saveName = (romFile: string, ext: string) => `${romFile.split('/').pop()!.replace(/\.[^.]+$/, '')}.${ext}`;
 
@@ -77,7 +81,8 @@ export function worthSaving(b: Uint8Array): boolean {
 /**
  * How a new read joins the history: 'keep' (the last line already says it), 'replace' the last line
  * (keeping its id and time), or 'add' a new one. A line the user fixed is never replaced, and reading
- * its box again does not add the unfixed text after it.
+ * its box again does not add the unfixed text after it. A read within a fifth of the last line's characters
+ * (ocr/cer.ts alike) is that line read again.
  */
 export function mergeRead(prev: Pick<Line, 'text' | 'frameHash' | 'ocrText'> | undefined, text: string, frameHash: string): 'keep' | 'replace' | 'add' {
   if (!prev) return 'add';
@@ -86,7 +91,9 @@ export function mergeRead(prev: Pick<Line, 'text' | 'frameHash' | 'ocrText'> | u
   if (prev.frameHash === frameHash) return prev.ocrText ? 'keep' : 'replace';
   if (prev.text.startsWith(text)) return 'keep';
   // The game pauses mid-box at punctuation, so a box is sometimes read twice: first sentence, then the whole text.
-  return !prev.ocrText && text.startsWith(prev.text) ? 'replace' : 'add';
+  if (!prev.ocrText && text.startsWith(prev.text)) return 'replace';
+  // The same text read a little differently (a searched box is found anew on every read, so its hash differs).
+  return alike(text, prev.text) ? (prev.ocrText ? 'keep' : 'replace') : 'add';
 }
 
 export type LevelPreset =Exclude<Settings['levelPreset'], 'custom'>;

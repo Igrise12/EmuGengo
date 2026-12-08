@@ -100,19 +100,30 @@ export function maskOf(area: Rect, r?: Rect): Uint8Array | null {
 export const SCALE = 1;
 export const BORDER = 10;
 
-/** Text mask (1 = ink) of region `r`, with `ignore` masked out; null when the region has no contrast. */
-export function inkOf(frame: Img, r: Rect, ignore?: Rect): { ink: Uint8Array; w: number; h: number } | null {
+/**
+ * Text mask (1 = ink) of region `r`, with `ignore` masked out; null when the region has no contrast.
+ * With `lines` (frame space, from the text finder) only the pixels inside them count: scenery, portraits and
+ * box frames around the text stay out of the threshold and come out blank.
+ */
+export function inkOf(frame: Img, r: Rect, ignore?: Rect, lines?: Rect[]): { ink: Uint8Array; w: number; h: number } | null {
   const c = crop(frame, r);
-  const ink = binarize(grey(c), c.width, maskOf({ ...r, w: c.width, h: c.height }, ignore));
+  const area = { ...r, w: c.width, h: c.height };
+  let skip = maskOf(area, ignore);
+  if (lines) {
+    const keep = new Uint8Array(c.width * c.height);
+    for (const l of lines) maskOf(area, l)!.forEach((v, i) => v && (keep[i] = 1));
+    skip = keep.map((k, i) => (k && !skip?.[i] ? 0 : 1));
+  }
+  const ink = binarize(grey(c), c.width, skip);
   return ink && { ink, w: c.width, h: c.height };
 }
 
 /**
  * Region → binary RGBA image for OCR: text black on white (ignore rect white), nearest-neighbour
- * upscale, white border. Null when the region holds no text-like contrast.
+ * upscale, white border. Null when the region holds no text-like contrast. `lines`: see inkOf.
  */
-export function preprocess(frame: Img, r: Rect, ignore?: Rect, scale = SCALE, border = BORDER): Img | null {
-  const m = inkOf(frame, r, ignore);
+export function preprocess(frame: Img, r: Rect, ignore?: Rect, scale = SCALE, border = BORDER, lines?: Rect[]): Img | null {
+  const m = inkOf(frame, r, ignore, lines);
   if (!m) return null;
   const W = m.w * scale + 2 * border, H = m.h * scale + 2 * border;
   const out = new Uint8ClampedArray(W * H * 4).fill(255);
@@ -127,12 +138,13 @@ export function preprocess(frame: Img, r: Rect, ignore?: Rect, scale = SCALE, bo
 /**
  * FNV-1a over the regions' text masks, as 8 hex digits. Hashing the mask rather than the pixels keeps
  * the hash still while scenery moves behind the translucent box, and gives one hash per text.
+ * `lines` narrows the dialogue box to the text lines found in it (see inkOf).
  */
-export function regionHash(frame: Img, regions: Regions): string {
+export function regionHash(frame: Img, regions: Regions, lines?: Rect[]): string {
   let h = 0x811c9dc5;
   for (const r of [regions.dialogue, regions.speaker]) {
     if (!r) continue;
-    const m = inkOf(frame, r, regions.ignore);
+    const m = inkOf(frame, r, regions.ignore, r === regions.dialogue ? lines : undefined);
     for (const v of m ? m.ink : [2]) h = Math.imul(h ^ v, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, '0');

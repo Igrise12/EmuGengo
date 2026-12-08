@@ -1,10 +1,11 @@
 // The current game's line history, the shown line, and the reading status.
 import { useEffect, useRef, useState } from 'react';
+import { regionHash } from '../../capture/preprocess.ts';
 import { TextWatcher } from '../../capture/watcher.ts';
 import { consoleOf, consoleSettings } from '../../consoles/index.ts';
 import { OCR_ENGINES, type EmuCore, type Line, type OcrEngineId, type Regions, type RomMeta } from '../../contracts.ts';
-import { getEngine } from '../../ocr/engines.ts';
-import { readText } from '../../ocr/read.ts';
+import { getEngine, getFinder } from '../../ocr/engines.ts';
+import { isWide, readText, WIDE_CHECK_MS, WIDE_SETTLE_CHECKS, wideKey } from '../../ocr/read.ts';
 import { openDb } from '../../store/db.ts';
 import { deleteLine, HISTORY_PER_ROM, listLines, putLine } from '../../store/stores.ts';
 import { useSettings } from '../shared.tsx';
@@ -55,12 +56,19 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
   const watcher = useRef<TextWatcher | null>(null);
 
   const auto = settings.autoRead && !!rom.regions && !!emu;
+  const { size } = consoleOf(rom);
+  // A wide box is watched by its text, at a slower pace, so the watcher is made again when the box changes kind.
+  const wide = !!rom.regions && isWide(rom.regions.dialogue, size);
   useEffect(() => {
     if (!emu) return;
     const regions = () => forced.current?.regions ?? regionsRef.current!;
+    const textKey = wideKey(getFinder);
     const w = new TextWatcher(
       () => emu.frame(),
-      regions,
+      (f) => {
+        const r = regions();
+        return isWide(r.dialogue, size) ? textKey(f, r) : regionHash(f, r);
+      },
       async (frame) => {
         const f = forced.current;
         let id = engineRef.current;
@@ -76,7 +84,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
             started.add(id);
             if (f) setStatus('reading');
             else if (first) setStatus('watching');
-            r = await readText(frame, regions(), engine, scaleRef.current);
+            r = await readText(frame, regions(), engine, scaleRef.current, getFinder);
           } while (id !== engineRef.current);
         } catch (err) {
           // Caught here so a failed read never escapes the watcher; the next read asks getEngine again.
@@ -110,6 +118,9 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
         if (!replace) onLineRef.current?.(line);
         await store(line);
       },
+      undefined,
+      wide ? WIDE_CHECK_MS : undefined,
+      wide ? WIDE_SETTLE_CHECKS : undefined,
     );
     watcher.current = w;
     if (auto) w.start();
@@ -117,7 +128,7 @@ export function useReader(rom: RomMeta, emu: EmuCore | null, onLine?: (line: Lin
       w.dispose();
       watcher.current = null;
     };
-  }, [emu, rom.id, auto]);
+  }, [emu, rom.id, auto, wide]);
 
   /** `quiet`: a read the user did not ask for (after an engine switch) does not report "no text found". */
   async function readNow(regions = rom.regions, quiet = false): Promise<Line | null> {

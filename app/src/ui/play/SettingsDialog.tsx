@@ -7,7 +7,8 @@ import { useSettings } from '../shared.tsx';
 import { StudySettings } from '../study/StudySettings.tsx';
 import { TestRead } from './BoxesDialog.tsx';
 import { SPEEDS, TEXT_SIZES } from './GameMenu.tsx';
-import { keyLabel, LEVEL_PRESETS, regionPresets, type LevelPreset } from './logic.ts';
+import { isWide } from '../../ocr/read.ts';
+import { keyLabel, LEVEL_PRESETS, regionPresets, WIDE_NOTE, type LevelPreset } from './logic.ts';
 import { Modal } from './Modal.tsx';
 
 const SECTIONS = {
@@ -99,6 +100,7 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
               ? `Dialogue box: ${fmt(rom.regions.dialogue)}. Speaker box: ${fmt(rom.regions.speaker)}. Ignore area: ${fmt(rom.regions.ignore)}.`
               : 'No text box set for this game yet.'}
           </p>
+          {rom.regions && isWide(rom.regions.dialogue, def.size) && <p className="play-dim">{WIDE_NOTE}</p>}
           <div className="play-row">
             <button className="play-btn play-btn-primary" onClick={onMarkBoxes}>
               Mark the text boxes…

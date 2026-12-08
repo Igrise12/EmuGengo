@@ -65,6 +65,8 @@ Full design: [docs/architecture.md](docs/architecture.md) (components, stores, f
   `ocr/` (engine picked in game: Tesseract, manga-ocr or MeikiOCR; `engines.ts` is the registry, `ort.ts`
   the one shared ONNX Runtime setup) → Line → `nlp/` (kuromoji + wanakana, furigana alignment, grammar rules
   in `nlp/grammar/grammar-rules.json`) → `dict/` (JMdict in IndexedDB, POS-ranked lookup) → panel.
+  A dialogue box over half the frame (Whole screen) is not one text box: `ocr/read.ts` finds the text
+  lines with MeikiOCR's detector first, reads only those, and the watcher compares its text, not a hash.
 - **Study:** `study/` — cards (dedup by normalized term), `ts-fsrs` scheduling, rule-based quiz
   distractors. Quiz answers update counters only, not FSRS state (deliberate).
 - **Storage:** games and saves are real files in `GBA/`, `NDS/`, `PS1/`, `PSP/` and their `saves/`

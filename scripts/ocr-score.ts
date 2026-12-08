@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { decodePng } from '../app/src/capture/png.ts';
 import type { OcrEngine, Regions } from '../app/src/contracts.ts';
 import { cer, editStats } from '../app/src/ocr/cer.ts';
-import { readText } from '../app/src/ocr/read.ts';
+import { readText, type TextFinder } from '../app/src/ocr/read.ts';
 import { MangaOcrEngine } from '../app/src/ocr/manga.ts';
 import { MeikiEngine } from '../app/src/ocr/meiki.ts';
 import { TesseractEngine } from '../app/src/ocr/tesseract.ts';
@@ -30,12 +30,15 @@ const frames = (await readdir(dir)).filter((f) => /^\d+\.png$/.test(f)).sort();
 if (!frames.length) throw new Error(`no NN.png frames in ${dir}`);
 
 const engine = engines[name]();
+// As in the app: MeikiOCR finds the text lines of a wide or unreadable box, whichever engine reads them.
+let finder: (TextFinder & { terminate(): Promise<void> }) | undefined;
+const getFinder = async () => (finder ??= name === 'meiki' ? (engine as MeikiEngine) : (engines.meiki() as MeikiEngine));
 let edits = 0, length = 0, ms = 0;
 for (const f of frames) {
   const ref = (await readFile(join(dir, f.replace('.png', '.txt')), 'utf8')).trim();
   const frame = await decodePng(await readFile(join(dir, f)));
   const t = performance.now();
-  const r = await readText(frame, regions, engine, scale);
+  const r = await readText(frame, regions, engine, scale, getFinder);
   const took = performance.now() - t;
   if (f !== frames[0]) ms += took; // the first read includes loading the model
   const out = r.found ? r.text : '';
@@ -46,5 +49,6 @@ for (const f of frames) {
   console.log(`${' '.repeat(f.length)}  ref    ${ref.replace(/\s+/g, '')}`);
 }
 await engine.terminate();
+if (finder && finder !== engine) await finder.terminate();
 console.log(`\n${game} / ${name} / ${scale}×: overall CER ${((edits / length) * 100).toFixed(1)}% over ${frames.length} frames (${length} chars)` +
   (frames.length > 1 ? `, ${(ms / (frames.length - 1)).toFixed(0)} ms per read after the first` : ''));
