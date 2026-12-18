@@ -142,6 +142,12 @@ export interface Regions {
   ignore?: Rect;
 }
 
+/** One named set of boxes (dialogue, a menu, item text, …): Next region (Tab) switches between a game's sets. */
+export interface BoxSet {
+  name: string;
+  regions: Regions;
+}
+
 export interface Line {
   /** `${romId}/${at}` */
   id: string;
@@ -307,7 +313,12 @@ export interface RomMeta {
   lastPlayedAt?: number;
   /** Time the game has been running (not paused), in milliseconds. */
   playMs?: number;
+  /** The boxes read now: a copy of boxSets[boxSet] when the game has sets. */
   regions?: Regions;
+  /** Every named set of boxes. Missing (games from before 0.4): just `regions`. */
+  boxSets?: BoxSet[];
+  /** Index in boxSets of the set in `regions`. */
+  boxSet?: number;
   /** Where each of ConsoleDef.screens is drawn, in that order. Missing: the frame as the core draws it. */
   screens?: ScreenPos[];
   /** Per-game names merged into one token before lookup. */
@@ -353,7 +364,7 @@ export interface Settings {
   panelWidth: number;
   /** Panel text scale, 1 = default. */
   textSize: number;
-  /** Panel action → KeyboardEvent.code: readText, fastForward, pause, playVoice, olderLine, newerLine. Settings saved before 0.3 also hold the GBA buttons here. */
+  /** Panel action → KeyboardEvent.code: readText, fastForward, pause, nextBox, playVoice, olderLine, newerLine. Settings saved before 0.3 also hold the GBA buttons here. */
   keys: Record<string, string>;
   /** Settings saved before 0.3 only: the GBA gamepad map. */
   pad: Record<string, number>;
@@ -399,8 +410,9 @@ export const defaultSettings: Settings = {
     playVoice: 'KeyV',
     olderLine: 'KeyB',
     newerLine: 'KeyN',
-    fastForward: 'Tab',
+    fastForward: 'Backquote',
     pause: 'KeyP',
+    nextBox: 'Tab',
   },
   pad: {},
   consoles: {},

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gba } from '../../consoles/gba.ts';
 import { nds } from '../../consoles/nds.ts';
-import { clampRect, dragRect, fitScale, formatPlayTime, keyLabel, keyMask, mergeRead, padMask, placeScreen, saveName, toFrame, worthSaving } from './logic.ts';
+import { clampRect, dragRect, fitScale, formatPlayTime, keyLabel, keyMask, mergeRead, nextBoxSet, padMask, placeScreen, saveName, toFrame, withRegions, worthSaving } from './logic.ts';
 
 const G = gba.size;
 const gbaKeys = (held: string[], keys = gba.keys) => keyMask(new Set(held), keys, gba.buttons);
@@ -173,4 +173,19 @@ it('formats play time', () => {
   expect(formatPlayTime(59_999)).toBe('under a minute');
   expect(formatPlayTime(12 * 60_000 + 30_000)).toBe('12 min');
   expect(formatPlayTime((3 * 60 + 5) * 60_000)).toBe('3 h 5 min');
+});
+
+describe('box sets', () => {
+  const a = { dialogue: { x: 0, y: 0, w: 5, h: 5 } }, b = { dialogue: { x: 1, y: 1, w: 5, h: 5 } }, c = { dialogue: { x: 2, y: 2, w: 1, h: 1 } };
+  const rom = { id: 'r', fileName: 'g.gba', title: 'G', addedAt: 0, names: [], regions: b, boxSet: 1, boxSets: [{ name: 'Talk', regions: a }, { name: 'Menu', regions: b }] };
+  it('cycles to the next set and wraps around', () => {
+    expect(nextBoxSet(rom)).toEqual({ boxSet: 0, regions: a });
+    expect(nextBoxSet({ ...rom, boxSet: 0, regions: a })).toEqual({ boxSet: 1, regions: b });
+    expect(nextBoxSet({ ...rom, boxSets: [rom.boxSets[0]] })).toBeNull();
+    expect(nextBoxSet({ ...rom, boxSets: undefined })).toBeNull();
+  });
+  it('changes the boxes being read in their set too', () => {
+    expect(withRegions(rom, c)).toEqual({ regions: c, boxSets: [{ name: 'Talk', regions: a }, { name: 'Menu', regions: c }] });
+    expect(withRegions({ ...rom, boxSets: undefined }, c)).toEqual({ regions: c });
+  });
 });

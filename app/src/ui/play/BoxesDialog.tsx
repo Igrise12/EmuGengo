@@ -1,6 +1,7 @@
 // "Mark the text boxes" overlay (design §2.2): drag boxes over the paused game in the console's frame space.
+// A game has one or more named regions, each its own set of boxes; Next region (Tab) switches between them in play.
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
-import type { EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
+import type { BoxSet, EmuCore, Line, Rect, Regions, RomMeta } from '../../contracts.ts';
 import { consoleOf } from '../../consoles/index.ts';
 import { platform } from '../../platform/index.ts';
 import { baseName } from '../../consoles/files.ts';
@@ -22,15 +23,23 @@ interface Props {
   canvas: HTMLCanvasElement;
   side: 'left' | 'right';
   readNow(regions?: Regions): Promise<Line | null>;
-  onSave(regions: Regions): void;
+  /** All regions, and the index of the one to read now. */
+  onSave(sets: BoxSet[], active: number): void;
   onClose(): void;
 }
 
 export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [draft, setDraft] = useState<Draft>(rom.regions ?? {});
+  const [sets, setSets] = useState<{ name: string; regions: Draft }[]>(() => rom.boxSets ?? [{ name: 'Main', regions: rom.regions ?? {} }]);
+  const [cur, setCur] = useState(rom.boxSet ?? 0);
   const [active, setActive] = useState<Box>('dialogue');
+  const draft = sets[cur].regions;
+  const setDraft = (f: (d: Draft) => Draft) => setSets((ss) => ss.map((s, i) => (i === cur ? { ...s, regions: f(s.regions) } : s)));
+  const pick = (i: number) => {
+    setCur(i);
+    setActive('dialogue');
+  };
   const [box, setBox] = useState(() => canvas.getBoundingClientRect());
   const anchor = useRef<{ x: number; y: number } | null>(null);
   const def = consoleOf(rom);
@@ -67,6 +76,8 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
   };
 
   const ready = draft.dialogue ? (draft as Regions) : null;
+  const allReady = sets.every((s) => s.regions.dialogue);
+  const nameOf = (i: number) => sets[i].name.trim() || `Region ${i + 1}`;
   const ask = BOXES.find((b) => b.key === active)!.ask;
   const r = draft[active];
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -114,6 +125,41 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
         </p>
         {def.id === 'nds' && <p className="play-dim">The picture holds both screens: the top screen above, the touch screen below.</p>}
 
+        <div className="play-row" role="group" aria-label="Region">
+          {sets.map((s, i) => (
+            <button key={i} className="play-btn" aria-pressed={i === cur} onClick={() => pick(i)}>
+              {nameOf(i)}
+              {s.regions.dialogue ? '' : ' (no box)'}
+            </button>
+          ))}
+          <button
+            className="play-btn"
+            onClick={() => {
+              setSets((ss) => [...ss, { name: `Region ${ss.length + 1}`, regions: {} }]);
+              pick(sets.length);
+            }}
+          >
+            New region
+          </button>
+        </div>
+        <div className="play-row">
+          <label className="play-num">
+            Name
+            <input value={sets[cur].name} maxLength={40} onChange={(e) => setSets((ss) => ss.map((s, i) => (i === cur ? { ...s, name: e.target.value } : s)))} />
+          </label>
+          {sets.length > 1 && (
+            <button
+              className="play-btn"
+              onClick={() => {
+                setSets((ss) => ss.filter((_, i) => i !== cur));
+                pick(Math.max(0, cur - 1));
+              }}
+            >
+              Delete region
+            </button>
+          )}
+        </div>
+
         <div className="play-row" role="group" aria-label="Box to draw">
           {BOXES.map(({ key, label }) => (
             <button key={key} className="play-btn" aria-pressed={key === active} onClick={() => setActive(key)}>
@@ -149,22 +195,27 @@ export function BoxesDialog({ rom, emu, canvas, side, readNow, onSave, onClose }
 
         <div className="play-row">
           <span>Presets:</span>
-          <button className="play-btn" onClick={() => setDraft(presets.bottom)}>
+          <button className="play-btn" onClick={() => setDraft(() => presets.bottom)}>
             Bottom box
           </button>
-          <button className="play-btn" onClick={() => setDraft(presets.whole)}>
+          <button className="play-btn" onClick={() => setDraft(() => presets.whole)}>
             Whole screen
           </button>
         </div>
         {draft.dialogue && isWide(draft.dialogue, def.size) && <p className="play-dim">{WIDE_NOTE}</p>}
 
         <TestRead regions={ready} rom={rom} emu={emu} readNow={readNow} />
+        {!allReady && <p className="play-dim">Every region needs a dialogue box: draw one or delete the region.</p>}
 
         <div className="play-row play-end">
           <button className="play-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="play-btn play-btn-primary" disabled={!ready} onClick={() => ready && onSave(ready)}>
+          <button
+            className="play-btn play-btn-primary"
+            disabled={!allReady}
+            onClick={() => onSave(sets.map((s, i) => ({ name: nameOf(i), regions: s.regions as Regions })), cur)}
+          >
             Save boxes
           </button>
         </div>

@@ -97,7 +97,8 @@ test('0.3 data: console frames, per-console settings and the library screenshot'
   const db = await seeded('backup-03');
   const shot = new Blob([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], { type: 'image/png' });
   const rect = { x: 0, y: 300, w: 100, h: 40 };
-  await putRom(db, { id: 'nds', system: 'nds', fileName: 'game.nds', title: 'DS', addedAt: NOW, names: [], shot, regions: { dialogue: rect } });
+  const boxSets = [{ name: 'Talk', regions: { dialogue: rect } }, { name: 'Menu', regions: { dialogue: { x: 0, y: 0, w: 10, h: 10 } } }];
+  await putRom(db, { id: 'nds', system: 'nds', fileName: 'game.nds', title: 'DS', addedAt: NOW, names: [], shot, regions: { dialogue: rect }, boxSets, boxSet: 0 });
   await saveSettings(db, { ...defaultSettings, consoles: { nds: { ocrScale: 3, pad: { a: -1 } } } });
   const good = JSON.parse(await exportBackup(db));
   const nds = good.stores.roms.findIndex((r: { id: string }) => r.id === 'nds');
@@ -106,6 +107,7 @@ test('0.3 data: console frames, per-console settings and the library screenshot'
   await importBackup(dst, JSON.stringify(good));
   const rom = (await listRoms(dst)).find((r) => r.id === 'nds')!;
   expect(rom.regions!.dialogue).toEqual(rect);
+  expect(rom.boxSets).toEqual(boxSets);
   expect(rom.shot!.type).toBe('image/png');
   expect([...new Uint8Array(await rom.shot!.arrayBuffer())]).toEqual([137, 80, 78, 71, 1, 2, 3]);
   expect(consoleSettings(await getSettings(dst), 'nds').ocrScale).toBe(3);
@@ -120,7 +122,11 @@ test('0.3 data: console frames, per-console settings and the library screenshot'
   unknownSystem.stores.roms[nds].system = 'snes';
   const badPad = structuredClone(good);
   badPad.settings.consoles.nds.pad.a = 1.5;
-  for (const doc of [onGba, bigScale, unknownConsole, unknownSystem, badPad]) await expect(importBackup(dst, JSON.stringify(doc))).rejects.toThrow();
+  const setOutside = structuredClone(good);
+  setOutside.stores.roms[nds].boxSets[1].regions.dialogue.y = 400;
+  const setIndex = structuredClone(good);
+  setIndex.stores.roms[nds].boxSet = 2;
+  for (const doc of [onGba, bigScale, unknownConsole, unknownSystem, badPad, setOutside, setIndex]) await expect(importBackup(dst, JSON.stringify(doc))).rejects.toThrow();
 });
 
 test('a backup from before 0.3 still imports, with its GBA bindings', async () => {

@@ -1,6 +1,6 @@
 // Pure helpers for the Play screen: input masks, scaling, region maths, file names, presets.
 import { alike } from '../../ocr/cer.ts';
-import type { ConsoleDef, Line, Rect, Regions, ScreenPos, Settings, Size } from '../../contracts.ts';
+import type { ConsoleDef, Line, Rect, Regions, RomMeta, ScreenPos, Settings, Size } from '../../contracts.ts';
 
 /** Bit mask of the console's buttons whose bound key code is held (bit i = buttons[i]). */
 export function keyMask(held: ReadonlySet<string>, keys: Record<string, string>, buttons: readonly { name: string }[]): number {
@@ -73,6 +73,20 @@ export const regionPresets = (def: Pick<ConsoleDef, 'size' | 'bottomBox'>): Reco
   bottom: { dialogue: def.bottomBox },
   whole: { dialogue: { x: 0, y: 0, w: def.size.w, h: def.size.h } },
 });
+
+/** A rom patch that changes the boxes being read, in its box set too. */
+export const withRegions = (rom: RomMeta, regions: Regions): Partial<RomMeta> => ({
+  regions,
+  ...(rom.boxSets && { boxSets: rom.boxSets.map((b, i) => (i === (rom.boxSet ?? 0) ? { ...b, regions } : b)) }),
+});
+
+/** A rom patch that reads the next box set (Next region), or null when the game has fewer than two. */
+export function nextBoxSet(rom: RomMeta): { boxSet: number; regions: Regions } | null {
+  const sets = rom.boxSets ?? [];
+  if (sets.length < 2) return null;
+  const i = ((rom.boxSet ?? 0) + 1) % sets.length;
+  return { boxSet: i, regions: sets[i].regions };
+}
 
 /** Shown where the boxes are set when the dialogue box is one the reader searches for text lines (ocr/read.ts isWide). */
 export const WIDE_NOTE = 'A box this large is searched: the reader finds the text lines anywhere inside it. A box drawn closely around the text reads faster and more exactly.';

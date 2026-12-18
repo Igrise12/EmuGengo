@@ -337,7 +337,7 @@ IndexedDB through a small wrapper of our own (or `idb-keyval`), at the fixed ori
 
 | Store | Key | Value |
 |---|---|---|
-| `roms` | GBA: SHA-1 of the file. Other consoles: SHA-1 of the first MiB (a disc: of its first track) + `-` + size | `system` (missing = GBA), file name (relative to the console's folder), title, addedAt, lastPlayedAt, playMs, `regions[]`, `screens[]` (NDS: where the player put each screen), `names[]`, `shot` (PNG of the last frame, for the home screen). Game bytes stay in the games folders |
+| `roms` | GBA: SHA-1 of the file. Other consoles: SHA-1 of the first MiB (a disc: of its first track) + `-` + size | `system` (missing = GBA), file name (relative to the console's folder), title, addedAt, lastPlayedAt, playMs, `regions` (the boxes read now), `boxSets[]` + `boxSet` (named regions, Next region cycles them; `regions` is a copy of the active one), `screens[]` (NDS: where the player put each screen), `names[]`, `shot` (PNG of the last frame, for the home screen). Game bytes stay in the games folders |
 | `history` | `romId/at` | Line (see §3.2); keep the last ~500 per ROM |
 | `vocab` | `id` (indexes: `nextReviewAt`, `term`, `romId`) | Card |
 | `reviewLog` | `id` | cardId, at, grade, durationMs, state before/after (stats and undo) |

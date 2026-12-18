@@ -8,7 +8,7 @@ import { StudySettings } from '../study/StudySettings.tsx';
 import { TestRead } from './BoxesDialog.tsx';
 import { SPEEDS, TEXT_SIZES } from './GameMenu.tsx';
 import { isWide } from '../../ocr/read.ts';
-import { keyLabel, LEVEL_PRESETS, regionPresets, WIDE_NOTE, type LevelPreset } from './logic.ts';
+import { keyLabel, LEVEL_PRESETS, regionPresets, WIDE_NOTE, withRegions, type LevelPreset } from './logic.ts';
 import { Modal } from './Modal.tsx';
 
 const SECTIONS = {
@@ -97,7 +97,7 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
           <Check label="Read the text box automatically" checked={s.autoRead} onChange={(v) => update({ autoRead: v })} />
           <p>
             {rom.regions
-              ? `Dialogue box: ${fmt(rom.regions.dialogue)}. Speaker box: ${fmt(rom.regions.speaker)}. Ignore area: ${fmt(rom.regions.ignore)}.`
+              ? `${rom.boxSets && rom.boxSets.length > 1 ? `Region: ${rom.boxSets[rom.boxSet ?? 0].name} (${keyLabel(s.keys.nextBox)} switches). ` : ''}Dialogue box: ${fmt(rom.regions.dialogue)}. Speaker box: ${fmt(rom.regions.speaker)}. Ignore area: ${fmt(rom.regions.ignore)}.`
               : 'No text box set for this game yet.'}
           </p>
           {rom.regions && isWide(rom.regions.dialogue, def.size) && <p className="play-dim">{WIDE_NOTE}</p>}
@@ -105,14 +105,14 @@ function SectionBody({ section, rom, emu, readNow, onRomChange, onMarkBoxes }: P
             <button className="play-btn play-btn-primary" onClick={onMarkBoxes}>
               Mark the text boxes…
             </button>
-            <button className="play-btn" onClick={() => onRomChange({ regions: presets.bottom })}>
+            <button className="play-btn" onClick={() => onRomChange(withRegions(rom, presets.bottom))}>
               Bottom box
             </button>
-            <button className="play-btn" onClick={() => onRomChange({ regions: presets.whole })}>
+            <button className="play-btn" onClick={() => onRomChange(withRegions(rom, presets.whole))}>
               Whole screen
             </button>
             {rom.regions?.ignore && (
-              <button className="play-btn" onClick={() => onRomChange({ regions: { ...rom.regions!, ignore: undefined } })}>
+              <button className="play-btn" onClick={() => onRomChange(withRegions(rom, { ...rom.regions!, ignore: undefined }))}>
                 Remove ignore area
               </button>
             )}
@@ -306,6 +306,7 @@ const PANEL: [string, string][] = [
   ['readText', 'Read text'],
   ['fastForward', 'Fast-forward (hold)'],
   ['pause', 'Pause'],
+  ['nextBox', 'Next region'],
   ['playVoice', 'Play line voice'],
   ['olderLine', 'Older line'],
   ['newerLine', 'Newer line'],

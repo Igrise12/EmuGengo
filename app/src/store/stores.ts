@@ -65,6 +65,13 @@ export async function getSettings(db: IDBDatabase): Promise<Settings> {
   const keys = { ...d.keys, ...s.keys };
   // Pause is new in 0.3: a key the user already gave to something else keeps its job, and Pause starts without one.
   if (!s.keys?.pause && Object.values(s.keys ?? {}).includes(d.keys.pause)) keys.pause = '';
+  // Next region is new in 0.4 and takes Tab, the old Fast-forward default: Fast-forward moves to its new key
+  // unless that key is taken; Tab kept for something else leaves Next region without one.
+  if (!s.keys?.nextBox) {
+    const taken = Object.values(s.keys ?? {});
+    if (s.keys?.fastForward === 'Tab' && !taken.includes(d.keys.fastForward)) keys.fastForward = d.keys.fastForward;
+    if (Object.entries(keys).some(([a, c]) => a !== 'nextBox' && c === d.keys.nextBox)) keys.nextBox = '';
+  }
   return {
     ...d,
     ...s,

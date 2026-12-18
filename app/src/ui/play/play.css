@@ -599,3 +599,18 @@ kbd {
   color: var(--text-dim);
   pointer-events: none;
 }
+/* The region being read, when a game has several (Next region switches). Drawn over the game, never read. */
+.play-region {
+  outline: 2px solid var(--accent);
+  pointer-events: none;
+}
+.play-region span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  font: 0.7rem var(--font-pixel);
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 1px 4px;
+  white-space: nowrap;
+}

@@ -13,7 +13,7 @@ import { PopQuiz, QuizTab } from '../study/QuizTab.tsx';
 import { BoxesDialog } from './BoxesDialog.tsx';
 import { GameMenu } from './GameMenu.tsx';
 import { Screens } from './Screens.tsx';
-import { AUTOSAVE_SLOT, fitScale, keyLabel, keyMask, noStatesNote, padDown, padMask, saveName, worthSaving } from './logic.ts';
+import { AUTOSAVE_SLOT, fitScale, keyLabel, keyMask, nextBoxSet, noStatesNote, padDown, padMask, saveName, worthSaving } from './logic.ts';
 import { SettingsDialog, type Section } from './SettingsDialog.tsx';
 import { useReader } from './useReader.ts';
 
@@ -109,6 +109,8 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   const [muted, setMuted] = useState(false);
   const [hints, setHints] = useState(readHints);
   const [notice, setNotice] = useState('');
+  /** Where the canvas is drawn in the stage: scale and offset in CSS pixels (for the active region's border). */
+  const [view, setView] = useState({ k: 0, left: 0, top: 0 });
   const stage = useRef<HTMLDivElement>(null);
   const sramTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The running core until the game is left; the unload handler and exit() share it. */
@@ -239,7 +241,9 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
       const { width, height } = entry.contentRect;
       const dpr = devicePixelRatio;
       const s = fitScale(width, height, dpr, def.size, def.wholePixels);
-      sizeCanvas(canvas, def, s, Math.floor((width * dpr - w * s) / 2) / dpr, Math.floor((height * dpr - h * s) / 2) / dpr);
+      const left = Math.floor((width * dpr - w * s) / 2) / dpr, top = Math.floor((height * dpr - h * s) / 2) / dpr;
+      sizeCanvas(canvas, def, s, left, top);
+      setView({ k: s / dpr, left, top });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -319,6 +323,14 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     await reader.readNow();
   }
 
+  /** Next region (Tab): read the game's next set of boxes. */
+  function nextBox() {
+    const next = nextBoxSet(romRef.current);
+    if (!next) return say('This game has one region. Add more in Mark the text boxes.');
+    void updateRom(next);
+    say(`Region: ${romRef.current.boxSets![next.boxSet].name}`);
+  }
+
   /** Pause control: only its button, key and pad button resume; Read text and the panel keep working. */
   function togglePause() {
     setReadPause(false);
@@ -326,8 +338,8 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
   }
 
   // ── Keyboard and gamepad (design §3). Only on the Text tab with no dialog open. ──
-  const live = useRef({ readText, quickSave, togglePause });
-  live.current = { readText, quickSave, togglePause };
+  const live = useRef({ readText, quickSave, togglePause, nextBox });
+  live.current = { readText, quickSave, togglePause, nextBox };
   const gameInput = !!emu && tab === 'text' && !dialog && !arranging;
 
   useEffect(() => {
@@ -375,6 +387,9 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
       } else if (e.code === k.pause) {
         e.preventDefault();
         if (!e.repeat) live.current.togglePause();
+      } else if (e.code === k.nextBox) {
+        e.preventDefault();
+        if (!e.repeat) live.current.nextBox();
       } else if (isGameKey(e.code)) {
         e.preventDefault();
         held.add(e.code);
@@ -440,7 +455,10 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
     ...def.buttons.filter((b) => !DPAD.includes(b.name)).map((b): [string, string] => [keyLabel(gameKeys[b.name]), b.label]),
     [DPAD.map((n) => keyLabel(gameKeys[n])).join(''), 'D-pad'],
     [keyLabel(k.fastForward), 'Fast (hold)'],
+    ...((rom.boxSets?.length ?? 0) > 1 ? [[keyLabel(k.nextBox), 'Next region'] as [string, string]] : []),
   ];
+  // shortcut: no border over separate screens (NDS, Screens.tsx); map the box through rom.screens if it is missed there.
+  const shown = !split && !dialog && (rom.boxSets?.length ?? 0) > 1 && rom.regions?.dialogue;
 
   const panelStyle = { '--text-scale': settings.textSize } as CSSProperties;
   const status = reader.status;
@@ -461,6 +479,15 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
                 stage.current?.focus();
               }}
             />
+          )}
+          {shown && (
+            <div
+              className="play-region"
+              aria-hidden="true"
+              style={{ left: view.left + shown.x * view.k, top: view.top + shown.y * view.k, width: shown.w * view.k, height: shown.h * view.k }}
+            >
+              <span>{rom.boxSets![rom.boxSet ?? 0]?.name}</span>
+            </div>
           )}
           {!emu && !error && <p className="play-dim">Starting…</p>}
           {error && (
@@ -637,8 +664,8 @@ export function Play(props: { rom: RomMeta; bytes?: Uint8Array; fresh?: boolean;
           canvas={slotOf(def).canvas}
           side={settings.panelSide}
           readNow={reader.readNow}
-          onSave={(regions) => {
-            updateRom({ regions });
+          onSave={(boxSets, boxSet) => {
+            updateRom({ boxSets, boxSet, regions: boxSets[boxSet].regions });
             setDialog(null);
           }}
           onClose={() => setDialog(null)}

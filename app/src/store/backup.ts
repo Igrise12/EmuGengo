@@ -76,6 +76,7 @@ const rect = (v: unknown, { w, h }: Size) =>
   isObj(v) && all(v, ['x', 'y', 'w', 'h'], (n) => num(n) && (n as number) >= 0) && (v.x as number) + (v.w as number) <= w && (v.y as number) + (v.h as number) <= h;
 const regions = (v: unknown, size: Size) =>
   isObj(v) && rect(v.dialogue, size) && opt(v.speaker, (r) => rect(r, size)) && opt(v.ignore, (r) => rect(r, size));
+const sizeOf = (r: Rec) => CONSOLES[(r.system as SystemId | undefined) ?? 'gba'].size;
 const known = (id: unknown) => Object.hasOwn(CONSOLES, id as string);
 const int = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const keyMap = (v: unknown) => isObj(v) && Object.values(v).every(str);
@@ -124,7 +125,9 @@ const CHECKS: Record<(typeof DATA)[number], (r: Rec) => boolean> = {
     opt(r.lastPlayedAt, num) &&
     opt(r.playMs, num) &&
     opt(r.shot, (b) => b instanceof Blob && b.type === 'image/png' && b.size <= MAX_SHOT) &&
-    opt(r.regions, (g) => regions(g, CONSOLES[(r.system as SystemId | undefined) ?? 'gba'].size)), // after the system check
+    opt(r.regions, (g) => regions(g, sizeOf(r))) && // after the system check
+    opt(r.boxSets, (v) => Array.isArray(v) && v.length > 0 && v.every((b) => isObj(b) && str(b.name) && regions(b.regions, sizeOf(r)))) &&
+    opt(r.boxSet, (i) => int(i, 0, (r.boxSets as unknown[] | undefined)?.length ? (r.boxSets as unknown[]).length - 1 : 0)),
   history: (r) =>
     all(r, ['id', 'romId', 'text', 'frameHash'], str) &&
     num(r.at) &&

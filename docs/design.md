@@ -81,6 +81,13 @@ Built from the Figma draft; colours and type come from the tokens in §5, so the
    A box over half the screen or more is searched for text lines; a note under the presets says so
    and that a close box reads faster and more exactly.
 
+**Regions.** A game can hold several named regions (dialogue, a menu, item text, …), each its
+own set of the boxes above. Buttons at the top of the overlay pick a region; **New region**, a
+**Name** field and **Delete region** manage them; Save needs a dialogue box in every region. In play,
+**Tab** (Next region) reads the next region: a notice names it, and with two or more regions the
+one being read has an accent border with its name over the game (not over NDS screens moved apart).
+Only that region is read.
+
 Boxes are in the console's own pixels. For NDS the picture is both screens, top above bottom, so
 a box can sit on either; the Bottom box preset there is the bottom of the *top* screen, where most
 games put dialogue.
@@ -254,7 +261,8 @@ A on GBA and NDS and ○ on PlayStation and PSP (○ confirms in Japanese games)
 | L2 / R2 (PS1) | Q / W | — | — | none |
 | Start / Select | Enter / `\` | Start / Back | same | same |
 | **Read text** | **Space** | North | LT | LT |
-| Fast-forward (hold) | Tab | RT | RT | RT |
+| Fast-forward (hold) | `` ` `` (Tab before 0.4) | RT | RT | RT |
+| Next region | Tab | — | — | — |
 | **Pause / resume** | **P** | West | Left stick press | Left stick press |
 | Play line voice | V | — | — | — |
 | Older / newer line | B / N | — | — | — |

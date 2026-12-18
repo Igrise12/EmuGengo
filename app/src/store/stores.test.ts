@@ -28,3 +28,17 @@ test('settings read merges stored values over the defaults', async () => {
   expect(s.quiz).toEqual({ ...defaultSettings.quiz, count: 5 });
   expect(s.keys).toEqual(defaultSettings.keys);
 });
+
+test('settings from before 0.4: Tab moves from Fast-forward to Next region, unless rebound', async () => {
+  const db = await openDb('stores-nextbox');
+  const read = async (keys: Record<string, string>) => {
+    const tx = db.transaction(STORES.settings, 'readwrite');
+    tx.objectStore(STORES.settings).put({ keys }, 'settings');
+    await done(tx);
+    return (await getSettings(db)).keys;
+  };
+  expect(await read({ readText: 'Space', fastForward: 'Tab' })).toMatchObject({ fastForward: 'Backquote', nextBox: 'Tab' });
+  expect(await read({ fastForward: 'KeyF', readText: 'Tab' })).toMatchObject({ fastForward: 'KeyF', nextBox: '' });
+  expect(await read({ fastForward: 'Tab', pause: 'Backquote' })).toMatchObject({ fastForward: 'Tab', nextBox: '' });
+  expect(await read({ fastForward: 'Tab', nextBox: 'KeyR' })).toMatchObject({ fastForward: 'Tab', nextBox: 'KeyR' });
+});
